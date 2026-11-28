@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Camera, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 
-const SHUFFLE_INTERVAL_MS = 10_000;
+const SHUFFLE_INTERVAL_MS = 3_000;
 
 function pickNextShuffledIndex(currentIndex, total) {
   if (total <= 1) return 0;
@@ -90,7 +90,7 @@ export function FamilyHeroBanner({
               <p className="mt-0.5 text-[13.5px] text-charcoal-400 dark:text-charcoal-200">
                 {setupRequired
                   ? 'Run add-family-photos.sql in Supabase once to unlock your private photo banner.'
-                  : 'Add photos of the kids — they will gently shuffle here every 10 seconds.'}
+                  : 'Add photos of the kids — they will gently shuffle here every 3 seconds.'}
               </p>
             </div>
           </div>
@@ -142,7 +142,7 @@ export function FamilyHeroBanner({
               src={photo.signedUrl}
               alt={photo.caption || 'Family moment'}
               loading={index === 0 ? 'eager' : 'lazy'}
-              className={`absolute inset-0 h-full w-full object-cover object-[center_28%] transition-opacity duration-1000 ease-in-out ${
+              className={`absolute inset-0 h-full w-full object-cover object-[center_28%] transition-opacity duration-700 ease-in-out ${
                 isActive ? 'opacity-100' : 'pointer-events-none opacity-0'
               }`}
             />

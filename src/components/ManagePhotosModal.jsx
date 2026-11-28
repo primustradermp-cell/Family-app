@@ -86,7 +86,7 @@ export function ManagePhotosModal({
               Family Banner Photos
             </h3>
             <p className="mt-0.5 text-[13px] text-charcoal-400 dark:text-charcoal-200">
-              Photos shuffle gently at the top every 10 seconds.
+              Photos shuffle gently at the top every 3 seconds.
             </p>
           </div>
 
