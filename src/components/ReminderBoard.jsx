@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
-import { CheckCircle2, ChevronDown, ChevronRight, Pin } from 'lucide-react';
+import { Archive, CheckCircle2, ChevronDown, ChevronRight, Pin } from 'lucide-react';
 import { QuickAddReminder } from './QuickAddReminder';
 import { ReminderItem } from './ReminderItem';
 
 export function ReminderBoard({
   activeReminders,
   completedReminders,
+  archivedCount = 0,
   membersById,
   currentUser,
   loading,
@@ -15,6 +16,7 @@ export function ReminderBoard({
   onTogglePin,
   onUpdateReminder,
   onDeleteReminder,
+  onOpenArchived,
 }) {
   const [showCompleted, setShowCompleted] = useState(false);
 
@@ -35,7 +37,7 @@ export function ReminderBoard({
     <section
       id="key-reminders"
       aria-label="Key Reminders"
-      className="rounded-card border border-cream-300 bg-cream-50 p-4 shadow-card transition-colors duration-200 dark:border-charcoal-750 dark:bg-charcoal-800 dark:shadow-card-dark sm:p-6"
+      className="rounded-card border border-cream-300/95 bg-cream-50/95 p-4 shadow-card backdrop-blur-sm transition-colors duration-200 dark:border-charcoal-750 dark:bg-charcoal-800/95 dark:shadow-card-dark sm:p-6"
     >
       {/* Section Heading */}
       <div>
@@ -125,7 +127,7 @@ export function ReminderBoard({
         )}
       </div>
 
-      {/* Collapsible Completed section */}
+      {/* Collapsible Completed section (auto-archives items after 24 hours) */}
       {!loading && completedReminders.length > 0 && (
         <div className="mt-5 border-t border-cream-300/90 pt-3.5 dark:border-charcoal-750">
           <button
@@ -163,6 +165,22 @@ export function ReminderBoard({
               ))}
             </div>
           )}
+        </div>
+      )}
+
+      {/* Discreet tucked-away Archived button at the bottom */}
+      {!loading && onOpenArchived && (
+        <div className="mt-4 flex justify-end pt-1">
+          <button
+            type="button"
+            onClick={onOpenArchived}
+            className="focus-ring inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-medium text-charcoal-400/80 transition-colors hover:bg-cream-200/70 hover:text-charcoal-600 dark:text-charcoal-200/55 dark:hover:bg-charcoal-750/60 dark:hover:text-charcoal-200"
+          >
+            <Archive className="h-3.5 w-3.5 opacity-80" />
+            <span>
+              Archived{archivedCount > 0 ? ` (${archivedCount})` : ''}
+            </span>
+          </button>
         </div>
       )}
     </section>

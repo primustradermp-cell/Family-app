@@ -39,13 +39,21 @@ function upsertById(list, item) {
   return sortReminders(next);
 }
 
+const ARCHIVE_AFTER_MS = 24 * 60 * 60 * 1000;
+
 export function useReminders(householdId, userId) {
   const [reminders, setReminders] = useState([]);
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const [loading, setLoading] = useState(Boolean(householdId));
   const [hasLoaded, setHasLoaded] = useState(false);
   const [error, setError] = useState(null);
   const [realtimeStatus, setRealtimeStatus] = useState('connecting');
   const mountedRef = useRef(true);
+
+  useEffect(() => {
+    const timer = setInterval(() => setNowMs(Date.now()), 5 * 60 * 1000);
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -324,15 +332,30 @@ export function useReminders(householdId, userId) {
     [reminders]
   );
 
-  const completedReminders = useMemo(
-    () => reminders.filter((item) => item.is_completed),
-    [reminders]
-  );
+  const { completedReminders, archivedReminders } = useMemo(() => {
+    const recent = [];
+    const archived = [];
+
+    for (const item of reminders) {
+      if (!item.is_completed) continue;
+      const completedAt = Date.parse(item.updated_at || item.created_at || '');
+      const ageMs = Number.isNaN(completedAt) ? 0 : nowMs - completedAt;
+
+      if (ageMs >= ARCHIVE_AFTER_MS) {
+        archived.push(item);
+      } else {
+        recent.push(item);
+      }
+    }
+
+    return { completedReminders: recent, archivedReminders: archived };
+  }, [reminders, nowMs]);
 
   return {
     reminders,
     activeReminders,
     completedReminders,
+    archivedReminders,
     loading,
     hasLoaded,
     error,

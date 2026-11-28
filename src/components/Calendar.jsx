@@ -127,7 +127,7 @@ export function Calendar({
   return (
     <section
       aria-label="Important Events"
-      className="rounded-card border border-cream-300 bg-cream-50 p-4 shadow-card transition-colors duration-200 dark:border-charcoal-750 dark:bg-charcoal-800 dark:shadow-card-dark sm:p-6"
+      className="rounded-card border border-cream-300/95 bg-cream-50/95 p-4 shadow-card backdrop-blur-sm transition-colors duration-200 dark:border-charcoal-750 dark:bg-charcoal-800/95 dark:shadow-card-dark sm:p-6"
     >
       {/* Card Header */}
       <div className="flex items-center justify-between gap-3">

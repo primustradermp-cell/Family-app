@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, RefreshCw } from 'lucide-react';
 import { AddEventModal } from '../components/AddEventModal';
+import { ArchivedRemindersModal } from '../components/ArchivedRemindersModal';
 import { Calendar } from '../components/Calendar';
 import { EventDetailModal } from '../components/EventDetailModal';
 import { Header } from '../components/Header';
@@ -25,6 +26,7 @@ export function Home({
 }) {
   const [selectedDateKey, setSelectedDateKey] = useState(() => getTodayKey());
   const [isEventModalOpen, setIsEventModalOpen] = useState(false);
+  const [isArchivedOpen, setIsArchivedOpen] = useState(false);
   const [eventModalDate, setEventModalDate] = useState(() => getTodayKey());
   const [editingEvent, setEditingEvent] = useState(null);
   const [activeEvent, setActiveEvent] = useState(null);
@@ -48,6 +50,7 @@ export function Home({
   const {
     activeReminders,
     completedReminders,
+    archivedReminders,
     loading: remindersLoading,
     hasLoaded: remindersLoaded,
     error: remindersError,
@@ -135,32 +138,32 @@ export function Home({
     if (existingEvent) {
       const result = await updateEvent(existingEvent.id, values);
       if (result.error) {
-        showToast('Could not update event. Please try again.', 'error');
+        showToast('Could not update event.', 'error');
         return result;
       }
       setSelectedDateKey(values.event_date);
-      showToast('Event updated.');
+      showToast('Event updated');
       return result;
     }
 
     const result = await addEvent(values);
     if (result.error) {
-      showToast('Could not add event. Please try again.', 'error');
+      showToast('Could not add event.', 'error');
       return result;
     }
     setSelectedDateKey(values.event_date);
-    showToast('Event added to the calendar.');
+    showToast('Event added');
     return result;
   };
 
   const handleDeleteEvent = async (event) => {
     const result = await deleteEvent(event.id);
     if (result.error) {
-      showToast('Could not delete event. Please try again.', 'error');
+      showToast('Could not delete event.', 'error');
       return;
     }
     setActiveEvent(null);
-    showToast('Event removed.', 'info');
+    showToast('Event removed', 'info');
   };
 
   const handleAddReminder = async (values) => {
@@ -169,18 +172,18 @@ export function Home({
       showToast(result.error.message || 'Could not add reminder.', 'error');
       return result;
     }
-    showToast('Reminder added.');
+    showToast('Reminder added');
     return result;
   };
 
   const handleToggleReminderComplete = async (reminder) => {
     const result = await toggleComplete(reminder);
     if (result.error) {
-      showToast('Could not update reminder. Please try again.', 'error');
+      showToast('Could not update reminder.', 'error');
       return;
     }
     showToast(
-      reminder.is_completed ? 'Moved back to reminders.' : 'Reminder completed.',
+      reminder.is_completed ? 'Restored' : 'Completed',
       reminder.is_completed ? 'info' : 'success'
     );
   };
@@ -188,39 +191,39 @@ export function Home({
   const handleToggleReminderPin = async (reminder) => {
     const result = await togglePin(reminder);
     if (result.error) {
-      showToast('Could not update pin status.', 'error');
+      showToast('Could not update pin.', 'error');
       return;
     }
-    showToast(reminder.is_pinned ? 'Reminder unpinned.' : 'Pinned to the top.', 'info');
+    showToast(reminder.is_pinned ? 'Unpinned' : 'Pinned', 'info');
   };
 
   const handleUpdateReminder = async (id, values) => {
     const result = await updateReminder(id, values);
     if (result.error) {
-      showToast('Could not save reminder changes.', 'error');
+      showToast('Could not save reminder.', 'error');
       return result;
     }
-    showToast('Reminder updated.');
+    showToast('Saved');
     return result;
   };
 
   const handleDeleteReminder = async (reminder) => {
     const result = await deleteReminder(reminder.id);
     if (result.error) {
-      showToast('Could not delete reminder. Please try again.', 'error');
+      showToast('Could not delete reminder.', 'error');
       return;
     }
-    showToast('Reminder removed.', 'info');
+    showToast('Removed', 'info');
   };
 
   const handleUpdateDisplayName = async (newName) => {
     if (!onUpdateDisplayName) return { error: null };
     const result = await onUpdateDisplayName(newName);
     if (result?.error) {
-      showToast(result.error.message || 'Could not update display name.', 'error');
+      showToast(result.error.message || 'Could not update name.', 'error');
       return result;
     }
-    showToast(`Display name updated to ${newName}.`);
+    showToast(`Name saved as ${newName}`);
     return result;
   };
 
@@ -282,6 +285,7 @@ export function Home({
               <ReminderBoard
                 activeReminders={activeReminders}
                 completedReminders={completedReminders}
+                archivedCount={archivedReminders.length}
                 membersById={membersById}
                 currentUser={user}
                 loading={remindersLoading && !remindersLoaded}
@@ -291,6 +295,7 @@ export function Home({
                 onTogglePin={handleToggleReminderPin}
                 onUpdateReminder={handleUpdateReminder}
                 onDeleteReminder={handleDeleteReminder}
+                onOpenArchived={() => setIsArchivedOpen(true)}
               />
             </div>
           </main>
@@ -298,9 +303,21 @@ export function Home({
       </div>
 
       <MobileQuickAction
-        hidden={isEventModalOpen || Boolean(activeEvent)}
+        hidden={isEventModalOpen || Boolean(activeEvent) || isArchivedOpen}
         onAddEvent={() => handleOpenAddEvent(selectedDateKey)}
         onAddReminder={handleQuickAddReminderFocus}
+      />
+
+      <ArchivedRemindersModal
+        isOpen={isArchivedOpen}
+        archivedReminders={archivedReminders}
+        membersById={membersById}
+        currentUser={user}
+        onClose={() => setIsArchivedOpen(false)}
+        onToggleComplete={handleToggleReminderComplete}
+        onTogglePin={handleToggleReminderPin}
+        onUpdateReminder={handleUpdateReminder}
+        onDeleteReminder={handleDeleteReminder}
       />
 
       <EventDetailModal
