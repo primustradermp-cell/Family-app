@@ -1,9 +1,17 @@
 import { useEffect, useState } from 'react';
-import { Calendar, Clock, Pencil, Trash2, X } from 'lucide-react';
+import { Calendar, Clock, Pencil, Trash2, User, X } from 'lucide-react';
 import { getCategory } from '../lib/categories';
 import { formatFriendlyDate, formatTime } from '../lib/dates';
+import { MemberBadge } from './MemberBadge';
 
-export function EventDetailModal({ event, onClose, onEdit, onDelete }) {
+export function EventDetailModal({
+  event,
+  membersById,
+  currentUser,
+  onClose,
+  onEdit,
+  onDelete,
+}) {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -83,6 +91,16 @@ export function EventDetailModal({ event, onClose, onEdit, onDelete }) {
             <Clock className="h-4 w-4 shrink-0 text-sage-500 dark:text-sage-350" />
             <span>{formattedTime || 'All day'}</span>
           </div>
+          {event.created_by && (
+            <div className="flex items-center gap-3">
+              <User className="h-4 w-4 shrink-0 text-sage-500 dark:text-sage-350" />
+              <MemberBadge
+                createdBy={event.created_by}
+                membersById={membersById}
+                currentUser={currentUser}
+              />
+            </div>
+          )}
         </div>
 
         {event.notes && (

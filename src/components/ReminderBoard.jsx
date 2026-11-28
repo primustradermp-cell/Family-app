@@ -6,6 +6,8 @@ import { ReminderItem } from './ReminderItem';
 export function ReminderBoard({
   activeReminders,
   completedReminders,
+  membersById,
+  currentUser,
   loading,
   quickAddInputRef,
   onAddReminder,
@@ -71,6 +73,8 @@ export function ReminderBoard({
                     <ReminderItem
                       key={reminder.id}
                       reminder={reminder}
+                      membersById={membersById}
+                      currentUser={currentUser}
                       onToggleComplete={onToggleComplete}
                       onTogglePin={onTogglePin}
                       onUpdate={onUpdateReminder}
@@ -93,6 +97,8 @@ export function ReminderBoard({
                     <ReminderItem
                       key={reminder.id}
                       reminder={reminder}
+                      membersById={membersById}
+                      currentUser={currentUser}
                       onToggleComplete={onToggleComplete}
                       onTogglePin={onTogglePin}
                       onUpdate={onUpdateReminder}
@@ -147,6 +153,8 @@ export function ReminderBoard({
                 <ReminderItem
                   key={reminder.id}
                   reminder={reminder}
+                  membersById={membersById}
+                  currentUser={currentUser}
                   onToggleComplete={onToggleComplete}
                   onTogglePin={onTogglePin}
                   onUpdate={onUpdateReminder}

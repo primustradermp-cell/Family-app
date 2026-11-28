@@ -33,6 +33,8 @@ create table public.household_members (
     role text not null default 'member'
         check (role in ('owner', 'member')),
 
+    display_name text,
+
     created_at timestamptz not null default now(),
 
     unique (household_id, user_id)
@@ -162,6 +164,7 @@ execute function public.prevent_household_id_change();
 -- RLS policies below restrict every query strictly to the user's shared household.
 grant usage on schema public to authenticated;
 grant select on public.households, public.household_members to authenticated;
+grant update (display_name) on public.household_members to authenticated;
 grant select, insert, update, delete on public.events, public.reminders to authenticated;
 
 alter table public.households
@@ -180,11 +183,33 @@ enable row level security;
 -- 7. HOUSEHOLD MEMBERSHIP POLICY
 -- ==========================================
 
+create or replace function public.is_household_member(target_household_id uuid)
+returns boolean
+language sql
+security definer
+stable
+set search_path = public
+as $$
+    select exists (
+        select 1
+        from public.household_members
+        where household_id = target_household_id
+          and user_id = (select auth.uid())
+    );
+$$;
+
 create policy "Members can view their household memberships"
 on public.household_members
 for select
 to authenticated
-using (user_id = (select auth.uid()));
+using (public.is_household_member(household_id));
+
+create policy "Members can update their own display name"
+on public.household_members
+for update
+to authenticated
+using (user_id = (select auth.uid()))
+with check (user_id = (select auth.uid()));
 
 -- ==========================================
 -- 8. HOUSEHOLD ACCESS POLICY

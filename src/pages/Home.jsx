@@ -13,7 +13,16 @@ import { useReminders } from '../hooks/useReminders';
 import { useToast } from '../hooks/useToast';
 import { getTodayKey } from '../lib/dates';
 
-export function Home({ user, household, isDark, onToggleTheme, onSignOut }) {
+export function Home({
+  user,
+  household,
+  membership,
+  membersById,
+  onUpdateDisplayName,
+  isDark,
+  onToggleTheme,
+  onSignOut,
+}) {
   const [selectedDateKey, setSelectedDateKey] = useState(() => getTodayKey());
   const [isEventModalOpen, setIsEventModalOpen] = useState(false);
   const [eventModalDate, setEventModalDate] = useState(() => getTodayKey());
@@ -204,6 +213,17 @@ export function Home({ user, household, isDark, onToggleTheme, onSignOut }) {
     showToast('Reminder removed.', 'info');
   };
 
+  const handleUpdateDisplayName = async (newName) => {
+    if (!onUpdateDisplayName) return { error: null };
+    const result = await onUpdateDisplayName(newName);
+    if (result?.error) {
+      showToast(result.error.message || 'Could not update display name.', 'error');
+      return result;
+    }
+    showToast(`Display name updated to ${newName}.`);
+    return result;
+  };
+
   const dataError = eventsError || remindersError;
 
   return (
@@ -215,7 +235,9 @@ export function Home({ user, household, isDark, onToggleTheme, onSignOut }) {
             isDark={isDark}
             onToggleTheme={onToggleTheme}
             user={user}
+            membership={membership}
             householdName={household?.name}
+            onUpdateDisplayName={handleUpdateDisplayName}
             onSignOut={onSignOut}
           />
 
@@ -246,6 +268,8 @@ export function Home({ user, household, isDark, onToggleTheme, onSignOut }) {
             <div className="lg:col-span-7">
               <Calendar
                 events={events}
+                membersById={membersById}
+                currentUser={user}
                 selectedDateKey={selectedDateKey}
                 onSelectDate={setSelectedDateKey}
                 onAddEvent={handleOpenAddEvent}
@@ -258,6 +282,8 @@ export function Home({ user, household, isDark, onToggleTheme, onSignOut }) {
               <ReminderBoard
                 activeReminders={activeReminders}
                 completedReminders={completedReminders}
+                membersById={membersById}
+                currentUser={user}
                 loading={remindersLoading && !remindersLoaded}
                 quickAddInputRef={quickAddInputRef}
                 onAddReminder={handleAddReminder}
@@ -279,6 +305,8 @@ export function Home({ user, household, isDark, onToggleTheme, onSignOut }) {
 
       <EventDetailModal
         event={activeEvent}
+        membersById={membersById}
+        currentUser={user}
         onClose={() => setActiveEvent(null)}
         onEdit={handleOpenEditEvent}
         onDelete={handleDeleteEvent}

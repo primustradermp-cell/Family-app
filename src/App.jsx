@@ -15,10 +15,13 @@ export default function App() {
     useAuth();
   const {
     household,
+    membership,
+    membersById,
+    updateDisplayName,
     loading: householdLoading,
     error: householdError,
     refetch: refetchHousehold,
-  } = useHousehold(user?.id);
+  } = useHousehold(user);
 
   if (!isSupabaseConfigured) {
     return (
@@ -112,6 +115,9 @@ export default function App() {
     <Home
       user={user}
       household={household}
+      membership={membership}
+      membersById={membersById}
+      onUpdateDisplayName={updateDisplayName}
       isDark={isDark}
       onToggleTheme={toggleTheme}
       onSignOut={signOut}

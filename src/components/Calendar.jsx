@@ -20,6 +20,8 @@ function getDefaultCalendarView() {
 
 export function Calendar({
   events,
+  membersById,
+  currentUser,
   selectedDateKey,
   onSelectDate,
   onAddEvent,
@@ -304,7 +306,13 @@ export function Calendar({
             </div>
           ) : selectedDayEvents.length > 0 ? (
             selectedDayEvents.map((event) => (
-              <EventCard key={event.id} event={event} onSelect={onSelectEvent} />
+              <EventCard
+                key={event.id}
+                event={event}
+                membersById={membersById}
+                currentUser={currentUser}
+                onSelect={onSelectEvent}
+              />
             ))
           ) : (
             <div className="rounded-2xl border border-dashed border-cream-300 bg-cream-200/45 px-4 py-5 text-center dark:border-charcoal-750 dark:bg-charcoal-850/60 sm:py-6">

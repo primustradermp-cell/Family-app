@@ -2,9 +2,12 @@ import { useState } from 'react';
 import { Calendar, Check, Pencil, Pin, Trash2, X } from 'lucide-react';
 import { CATEGORIES, getCategory } from '../lib/categories';
 import { formatDueDate, formatShortTimestamp } from '../lib/dates';
+import { MemberBadge } from './MemberBadge';
 
 export function ReminderItem({
   reminder,
+  membersById,
+  currentUser,
   onToggleComplete,
   onTogglePin,
   onUpdate,
@@ -173,7 +176,14 @@ export function ReminderItem({
         </p>
 
         {/* Compact meta row */}
-        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px]">
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[12px]">
+          <MemberBadge
+            createdBy={reminder.created_by}
+            membersById={membersById}
+            currentUser={currentUser}
+            muted={reminder.is_completed}
+          />
+
           {category && (
             <span
               className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-medium ${category.badge}`}
