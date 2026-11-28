@@ -1,10 +1,22 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PRESET_ALBUMS } from '../lib/mediaMetadata';
-import { createValidatedThumbnailUrlMap } from '../lib/memoryStorage';
+import {
+  createValidatedThumbnailUrlMap,
+  purgeExpiredRemovedMemories,
+} from '../lib/memoryStorage';
 import { supabase } from '../lib/supabase';
 import { useMemoryRealtime } from './useMemoryRealtime';
 
 const PAGE_SIZE = 36;
+export const REMOVED_RETENTION_DAYS = 5;
+const REMOVED_RETENTION_MS = REMOVED_RETENTION_DAYS * 24 * 60 * 60 * 1000;
+
+function isWithinRemovedRetention(memory) {
+  if (!memory?.deleted_at) return false;
+  const deletedAtMs = Date.parse(memory.deleted_at);
+  if (Number.isNaN(deletedAtMs)) return true;
+  return Date.now() - deletedAtMs < REMOVED_RETENTION_MS;
+}
 
 function sortMemoriesChronologically(list) {
   return [...list].sort((a, b) => {
@@ -83,17 +95,21 @@ export function useMemories(householdId, activeAlbum = 'All Memories') {
 
   const fetchRemoved = useCallback(async () => {
     if (!supabase || !householdId) return;
+    const cutoffIso = new Date(Date.now() - REMOVED_RETENTION_MS).toISOString();
+
     const { data, error: removedError } = await supabase
       .from('memories')
       .select('*')
       .eq('household_id', householdId)
       .not('deleted_at', 'is', null)
+      .gt('deleted_at', cutoffIso)
       .order('deleted_at', { ascending: false })
       .limit(50);
 
     if (removedError || !data || !mountedRef.current) return;
-    setRemovedMemories(data);
-    signThumbnailsForList(data);
+    const activeRemoved = data.filter(isWithinRemovedRetention);
+    setRemovedMemories(activeRemoved);
+    signThumbnailsForList(activeRemoved);
   }, [householdId, signThumbnailsForList]);
 
   const fetchPage = useCallback(
@@ -195,6 +211,16 @@ export function useMemories(householdId, activeAlbum = 'All Memories') {
     fetchAlbums();
     fetchRemoved();
   }, [householdId, activeAlbum, fetchPage, fetchAlbums, fetchRemoved]);
+
+  // Quietly purge any memories soft-deleted more than 5 days ago once per household load
+  useEffect(() => {
+    if (!householdId || setupRequired) return;
+    purgeExpiredRemovedMemories(householdId).then(({ purgedCount }) => {
+      if (purgedCount > 0 && mountedRef.current) {
+        fetchRemoved();
+      }
+    });
+  }, [householdId, setupRequired, fetchRemoved]);
 
   // Periodically refresh expiring private thumbnail signed URLs (every 4 min)
   useEffect(() => {

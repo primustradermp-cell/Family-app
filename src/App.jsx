@@ -157,20 +157,10 @@ export default function App() {
 
   return (
     <>
-      {activePage === 'memories' ? (
-        <Memories
-          user={user}
-          household={household}
-          membership={membership}
-          membersById={membersById}
-          onUpdateDisplayName={updateDisplayName}
-          activePage={activePage}
-          onNavigate={handleNavigate}
-          isDark={isDark}
-          onToggleTheme={toggleTheme}
-          onSignOut={signOut}
-        />
-      ) : (
+      <div
+        className={activePage === 'home' ? 'block' : 'hidden'}
+        aria-hidden={activePage !== 'home'}
+      >
         <Home
           user={user}
           household={household}
@@ -178,12 +168,32 @@ export default function App() {
           membersById={membersById}
           onUpdateDisplayName={updateDisplayName}
           activePage={activePage}
+          isVisible={activePage === 'home'}
           onNavigate={handleNavigate}
           isDark={isDark}
           onToggleTheme={toggleTheme}
           onSignOut={signOut}
         />
-      )}
+      </div>
+
+      <div
+        className={activePage === 'memories' ? 'block' : 'hidden'}
+        aria-hidden={activePage !== 'memories'}
+      >
+        <Memories
+          user={user}
+          household={household}
+          membership={membership}
+          membersById={membersById}
+          onUpdateDisplayName={updateDisplayName}
+          activePage={activePage}
+          isVisible={activePage === 'memories'}
+          onNavigate={handleNavigate}
+          isDark={isDark}
+          onToggleTheme={toggleTheme}
+          onSignOut={signOut}
+        />
+      </div>
 
       <BottomNavigation activePage={activePage} onNavigate={handleNavigate} />
     </>

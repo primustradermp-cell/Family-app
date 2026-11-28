@@ -33,7 +33,7 @@ export function DeleteConfirmation({ memory, deleting, onCancel, onConfirm }) {
               {memory.memory_date ? ` (${formatFriendlyDate(memory.memory_date)})` : ''} will be hidden from the active gallery for both of you.
             </p>
             <p className="mt-2 text-[12.5px] text-sage-600 dark:text-sage-200">
-              Your original file stays safely preserved in private storage and can be restored anytime from Recently Removed.
+              It stays in Recently Removed for 5 days in case you want to restore it, then clears automatically.
             </p>
           </div>
         </div>

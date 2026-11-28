@@ -24,6 +24,7 @@ export function Home({
   membersById,
   onUpdateDisplayName,
   activePage,
+  isVisible = true,
   onNavigate,
   isDark,
   onToggleTheme,
@@ -312,6 +313,7 @@ export function Home({
             photos={photos}
             loading={photosLoading}
             setupRequired={photosSetupRequired}
+            isVisible={isVisible}
             onOpenManage={() => setIsPhotosModalOpen(true)}
           />
 
@@ -352,6 +354,7 @@ export function Home({
 
       <MobileQuickAction
         hidden={
+          !isVisible ||
           isEventModalOpen ||
           Boolean(activeEvent) ||
           isArchivedOpen ||
@@ -405,7 +408,7 @@ export function Home({
         onSave={handleSaveEvent}
       />
 
-      <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+      {isVisible && <ToastContainer toasts={toasts} onDismiss={dismissToast} />}
     </>
   );
 }

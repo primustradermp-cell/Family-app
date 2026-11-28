@@ -1,6 +1,20 @@
 import { useEffect, useState } from 'react';
 import { Film, Image as ImageIcon, RotateCcw, X } from 'lucide-react';
+import { REMOVED_RETENTION_DAYS } from '../../hooks/useMemories';
 import { formatFriendlyDate } from '../../lib/dates';
+
+function formatTimeRemaining(deletedAt) {
+  if (!deletedAt) return `Clears after ${REMOVED_RETENTION_DAYS} days`;
+  const expiresAt = Date.parse(deletedAt) + REMOVED_RETENTION_DAYS * 24 * 60 * 60 * 1000;
+  const remainingMs = expiresAt - Date.now();
+  if (remainingMs <= 0) return 'Clearing soon';
+  const remainingHours = Math.ceil(remainingMs / (1000 * 60 * 60));
+  if (remainingHours < 24) {
+    return `Clears in ${remainingHours} ${remainingHours === 1 ? 'hour' : 'hours'}`;
+  }
+  const remainingDays = Math.ceil(remainingHours / 24);
+  return `Clears in ${remainingDays} ${remainingDays === 1 ? 'day' : 'days'}`;
+}
 
 export function RemovedMemoriesModal({
   isOpen,
@@ -50,7 +64,7 @@ export function RemovedMemoriesModal({
               Recently Removed
             </h3>
             <p className="mt-0.5 text-[13px] text-charcoal-400 dark:text-charcoal-200">
-              Originals stay safely preserved here and can be restored anytime.
+              Removed memories stay here for {REMOVED_RETENTION_DAYS} days before being permanently cleared.
             </p>
           </div>
 
@@ -94,7 +108,7 @@ export function RemovedMemoriesModal({
                       {memory.caption || memory.original_filename}
                     </p>
                     <p className="mt-0.5 text-[12px] text-charcoal-400 dark:text-charcoal-200/75">
-                      {formatFriendlyDate(memory.memory_date)}
+                      {formatFriendlyDate(memory.memory_date)} · {formatTimeRemaining(memory.deleted_at)}
                     </p>
                   </div>
 

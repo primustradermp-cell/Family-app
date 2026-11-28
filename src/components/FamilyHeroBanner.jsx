@@ -16,6 +16,7 @@ export function FamilyHeroBanner({
   photos,
   loading,
   setupRequired,
+  isVisible = true,
   onOpenManage,
 }) {
   const [activeIndex, setActiveIndex] = useState(0);
@@ -31,16 +32,16 @@ export function FamilyHeroBanner({
     setActiveIndex((prev) => (prev >= photos.length ? 0 : prev));
   }, [photos.length]);
 
-  // Shuffle every 10 seconds when 2+ photos exist and user isn't interacting
+  // Shuffle every 3 seconds when visible, 2+ photos exist, and user isn't interacting
   useEffect(() => {
-    if (photos.length <= 1 || paused) return;
+    if (!isVisible || photos.length <= 1 || paused) return;
 
     const timer = setInterval(() => {
       setActiveIndex((prev) => pickNextShuffledIndex(prev, photos.length));
     }, SHUFFLE_INTERVAL_MS);
 
     return () => clearInterval(timer);
-  }, [photos.length, paused]);
+  }, [isVisible, photos.length, paused]);
 
   const handleStep = useCallback(
     (delta) => {

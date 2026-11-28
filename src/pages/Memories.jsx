@@ -22,6 +22,7 @@ export function Memories({
   membersById,
   onUpdateDisplayName,
   activePage,
+  isVisible = true,
   onNavigate,
   isDark,
   onToggleTheme,
@@ -304,7 +305,7 @@ export function Memories({
         onRestore={handleRestore}
       />
 
-      <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+      {isVisible && <ToastContainer toasts={toasts} onDismiss={dismissToast} />}
     </>
   );
 }

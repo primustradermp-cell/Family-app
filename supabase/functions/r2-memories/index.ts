@@ -76,7 +76,7 @@ function encodeObjectPath(objectKey: string): string {
  * (HEIC, MOV, etc.) never fail due to header normalization differences.
  */
 async function createR2PresignedUrl(params: {
-  method: 'GET' | 'PUT';
+  method: 'GET' | 'PUT' | 'DELETE';
   accountId: string;
   accessKeyId: string;
   secretAccessKey: string;
@@ -401,6 +401,52 @@ Deno.serve(async (req: Request) => {
     );
 
     return jsonResponse({ urls, expiresIn });
+  }
+
+  // 4. Permanently purge ONLY memories soft-deleted more than 5 days ago (DB + R2 files)
+  if (action === 'purge-expired') {
+    const rpcRes = await fetch(`${supabaseUrl}/rest/v1/rpc/purge_expired_memories`, {
+      method: 'POST',
+      headers: {
+        Authorization: authHeader,
+        apikey: supabaseApiKey,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ target_household_id: householdId }),
+    });
+
+    if (!rpcRes.ok) {
+      // Gracefully ignore if purge_expired_memories SQL hasn't been run yet
+      return jsonResponse({ purgedCount: 0 });
+    }
+
+    const expiredRows = await rpcRes.json();
+    const list = Array.isArray(expiredRows) ? expiredRows : [];
+
+    for (const row of list) {
+      const pathsToRemove = [row.storage_path, row.thumbnail_path].filter(
+        (p): p is string => Boolean(p && isValidScopedPath(p, householdId, row.id))
+      );
+
+      for (const objectKey of pathsToRemove) {
+        try {
+          const deleteUrl = await createR2PresignedUrl({
+            method: 'DELETE',
+            accountId: r2AccountId,
+            accessKeyId: r2AccessKeyId,
+            secretAccessKey: r2SecretAccessKey,
+            bucket: r2Bucket,
+            objectKey,
+            expiresInSeconds: 60,
+          });
+          await fetch(deleteUrl, { method: 'DELETE' });
+        } catch {
+          // Best-effort storage cleanup
+        }
+      }
+    }
+
+    return jsonResponse({ purgedCount: list.length });
   }
 
   return jsonResponse({ error: 'Unsupported action.' }, 400);

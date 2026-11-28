@@ -189,9 +189,9 @@ export function Header({
   return (
     <header className="pt-safe pb-5 sm:pb-7 lg:pt-8">
       <div className="flex items-start justify-between gap-3 sm:items-end">
-        {/* Left: Stylish Title + Prominent Greeting & Date */}
+        {/* Left: Stylish Italic Title + Prominent Greeting & Date */}
         <div className="min-w-0 flex-1 space-y-1">
-          <h1 className="font-brand truncate text-[30px] font-semibold leading-tight tracking-[-0.015em] text-charcoal-700 dark:text-charcoal-50 sm:text-[35px]">
+          <h1 className="font-brand italic truncate text-[30px] font-semibold leading-tight tracking-[-0.01em] text-charcoal-700 dark:text-charcoal-50 sm:text-[36px]">
             Our Family Hub
           </h1>
 

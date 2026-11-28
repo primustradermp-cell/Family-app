@@ -356,3 +356,20 @@ export async function saveOriginalMemoryToDevice(memory, householdId) {
   setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
   return { method: 'download' };
 }
+
+/**
+ * Quietly asks the private r2-memories Edge Function to purge memories
+ * soft-deleted more than 5 days ago from both Supabase and Cloudflare R2.
+ */
+export async function purgeExpiredRemovedMemories(householdId) {
+  if (!householdId || !UUID_REGEX.test(householdId)) return { purgedCount: 0 };
+  try {
+    const result = await callR2Signer({
+      action: 'purge-expired',
+      householdId,
+    });
+    return { purgedCount: result?.purgedCount || 0 };
+  } catch {
+    return { purgedCount: 0 };
+  }
+}
