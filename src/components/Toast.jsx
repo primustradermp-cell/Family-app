@@ -13,7 +13,7 @@ export function ToastContainer({ toasts, onDismiss }) {
       aria-atomic="true"
       className="pointer-events-none fixed inset-x-4 z-50 flex justify-center lg:inset-x-auto lg:bottom-5 lg:right-6 lg:justify-end"
       style={{
-        bottom: 'max(1.5rem, calc(env(safe-area-inset-bottom) + 1rem))',
+        bottom: 'max(5.25rem, calc(env(safe-area-inset-bottom) + 4.75rem))',
       }}
     >
       {toasts.map((toast) => {

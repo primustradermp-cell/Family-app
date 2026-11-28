@@ -23,6 +23,8 @@ export function Home({
   membership,
   membersById,
   onUpdateDisplayName,
+  activePage,
+  onNavigate,
   isDark,
   onToggleTheme,
   onSignOut,
@@ -272,6 +274,8 @@ export function Home({
         <div className="px-safe mx-auto max-w-6xl sm:px-6 lg:px-8">
           <Header
             syncState={syncState}
+            activePage={activePage}
+            onNavigate={onNavigate}
             isDark={isDark}
             onToggleTheme={onToggleTheme}
             user={user}

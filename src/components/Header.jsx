@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, LogOut, Pencil, User } from 'lucide-react';
+import { Check, Home, Images, LogOut, Pencil, User } from 'lucide-react';
 import { formatFriendlyDate, getGreeting } from '../lib/dates';
 import { getDefaultNameFromUser } from '../lib/members';
 import { ThemeToggle } from './ThemeToggle';
@@ -37,6 +37,8 @@ const SYNC_STYLES = {
 
 export function Header({
   syncState = 'connecting',
+  activePage = 'home',
+  onNavigate,
   isDark,
   onToggleTheme,
   user,
@@ -226,8 +228,42 @@ export function Header({
           </div>
         </div>
 
-        {/* Right: Sync badge (desktop) + Theme Toggle + Profile Menu */}
+        {/* Right: Desktop Nav + Sync badge + Theme Toggle + Profile Menu */}
         <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
+          {onNavigate && (
+            <nav
+              aria-label="Desktop navigation"
+              className="hidden items-center rounded-full border border-cream-300 bg-cream-50/90 p-1 shadow-card backdrop-blur-sm dark:border-charcoal-750 dark:bg-charcoal-800/90 dark:shadow-card-dark lg:inline-flex"
+            >
+              <button
+                type="button"
+                onClick={() => onNavigate('home')}
+                aria-current={activePage === 'home' ? 'page' : undefined}
+                className={`focus-ring inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-3.5 text-xs font-medium transition-all ${
+                  activePage === 'home'
+                    ? 'bg-sage-400 text-white shadow-sm dark:bg-sage-350 dark:text-charcoal-900'
+                    : 'text-charcoal-500 hover:text-charcoal-700 dark:text-charcoal-200 dark:hover:text-charcoal-50'
+                }`}
+              >
+                <Home className="h-3.5 w-3.5" />
+                <span>Home</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('memories')}
+                aria-current={activePage === 'memories' ? 'page' : undefined}
+                className={`focus-ring inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-3.5 text-xs font-medium transition-all ${
+                  activePage === 'memories'
+                    ? 'bg-sage-400 text-white shadow-sm dark:bg-sage-350 dark:text-charcoal-900'
+                    : 'text-charcoal-500 hover:text-charcoal-700 dark:text-charcoal-200 dark:hover:text-charcoal-50'
+                }`}
+              >
+                <Images className="h-3.5 w-3.5" />
+                <span>Memories</span>
+              </button>
+            </nav>
+          )}
+
           <div
             role="status"
             aria-live="polite"

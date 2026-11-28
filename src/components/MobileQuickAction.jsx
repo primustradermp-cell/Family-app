@@ -33,7 +33,7 @@ export function MobileQuickAction({ hidden = false, onAddEvent, onAddReminder })
       <div
         className="fixed z-30 flex flex-col items-end gap-2.5"
         style={{
-          bottom: 'max(1.25rem, calc(env(safe-area-inset-bottom) + 0.75rem))',
+          bottom: 'max(5.25rem, calc(env(safe-area-inset-bottom) + 4.75rem))',
           right: 'max(1.25rem, env(safe-area-inset-right))',
         }}
       >

@@ -1,5 +1,7 @@
+import { useCallback, useEffect, useState } from 'react';
 import { AlertCircle, LogOut, RefreshCw } from 'lucide-react';
 import { LoadingSkeleton } from './components/LoadingSkeleton';
+import { BottomNavigation } from './components/navigation/BottomNavigation';
 import { SetupPending } from './components/SetupPending';
 import { ThemeToggle } from './components/ThemeToggle';
 import { useAuth } from './hooks/useAuth';
@@ -8,8 +10,29 @@ import { useTheme } from './hooks/useTheme';
 import { isSupabaseConfigured } from './lib/supabase';
 import { Home } from './pages/Home';
 import { Login } from './pages/Login';
+import { Memories } from './pages/Memories';
+
+function readRouteFromLocation() {
+  try {
+    const hash = window.location.hash || '';
+    // Never misinterpret Supabase OAuth callback hashes (#access_token=...) as app routes
+    if (hash.includes('access_token=') || hash.includes('refresh_token=')) {
+      return 'home';
+    }
+    if (hash === '#/memories' || hash.startsWith('#/memories?')) {
+      return 'memories';
+    }
+    if (window.location.pathname.replace(/\/+$/, '').endsWith('/memories')) {
+      return 'memories';
+    }
+  } catch {
+    // Ignore location read errors
+  }
+  return 'home';
+}
 
 export default function App() {
+  const [activePage, setActivePage] = useState(readRouteFromLocation);
   const { isDark, toggleTheme } = useTheme();
   const { user, loading: authLoading, signingIn, authError, signInWithGoogle, signOut } =
     useAuth();
@@ -22,6 +45,27 @@ export default function App() {
     error: householdError,
     refetch: refetchHousehold,
   } = useHousehold(user);
+
+  useEffect(() => {
+    const syncRoute = () => setActivePage(readRouteFromLocation());
+    window.addEventListener('hashchange', syncRoute);
+    window.addEventListener('popstate', syncRoute);
+    return () => {
+      window.removeEventListener('hashchange', syncRoute);
+      window.removeEventListener('popstate', syncRoute);
+    };
+  }, []);
+
+  const handleNavigate = useCallback((page) => {
+    const next = page === 'memories' ? 'memories' : 'home';
+    setActivePage(next);
+
+    const targetHash = next === 'memories' ? '#/memories' : '#/';
+    if (window.location.hash !== targetHash) {
+      window.history.pushState(null, '', targetHash);
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
 
   if (!isSupabaseConfigured) {
     return (
@@ -112,15 +156,36 @@ export default function App() {
   }
 
   return (
-    <Home
-      user={user}
-      household={household}
-      membership={membership}
-      membersById={membersById}
-      onUpdateDisplayName={updateDisplayName}
-      isDark={isDark}
-      onToggleTheme={toggleTheme}
-      onSignOut={signOut}
-    />
+    <>
+      {activePage === 'memories' ? (
+        <Memories
+          user={user}
+          household={household}
+          membership={membership}
+          membersById={membersById}
+          onUpdateDisplayName={updateDisplayName}
+          activePage={activePage}
+          onNavigate={handleNavigate}
+          isDark={isDark}
+          onToggleTheme={toggleTheme}
+          onSignOut={signOut}
+        />
+      ) : (
+        <Home
+          user={user}
+          household={household}
+          membership={membership}
+          membersById={membersById}
+          onUpdateDisplayName={updateDisplayName}
+          activePage={activePage}
+          onNavigate={handleNavigate}
+          isDark={isDark}
+          onToggleTheme={toggleTheme}
+          onSignOut={signOut}
+        />
+      )}
+
+      <BottomNavigation activePage={activePage} onNavigate={handleNavigate} />
+    </>
   );
 }
