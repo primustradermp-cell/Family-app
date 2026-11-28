@@ -1,0 +1,36 @@
+name: Keep Supabase Active
+
+on:
+  schedule:
+    # Runs every 4 days at 09:00 UTC so Supabase Free Tier stays awake
+    - cron: '0 9 */4 * *'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase Auth & REST endpoints
+        env:
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "Supabase secrets not configured."
+            exit 1
+          fi
+
+          AUTH_STATUS=$(curl -sS -o /dev/null -w "%{http_code}" \
+            "${SUPABASE_URL}/auth/v1/health" \
+            -H "apikey: ${SUPABASE_ANON_KEY}")
+
+          REST_STATUS=$(curl -sS -o /dev/null -w "%{http_code}" \
+            "${SUPABASE_URL}/rest/v1/" \
+            -H "apikey: ${SUPABASE_ANON_KEY}")
+
+          echo "Supabase Auth health: HTTP ${AUTH_STATUS}"
+          echo "Supabase REST health: HTTP ${REST_STATUS}"
+
+          if [ "$AUTH_STATUS" -ge 500 ] || [ "$REST_STATUS" -ge 500 ]; then
+            exit 1
+          fi
