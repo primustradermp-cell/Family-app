@@ -1,6 +1,6 @@
 /* Our Family Hub — Offline App-Shell & iOS Web Push Service Worker */
 
-const CACHE_NAME = 'family-hub-shell-v1';
+const CACHE_NAME = 'family-hub-shell-v2';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -8,7 +8,7 @@ self.addEventListener('install', (event) => {
     caches
       .open(CACHE_NAME)
       .then((cache) =>
-        cache.addAll(['./', './manifest.json', './apple-touch-icon.png', './icon-512.png'])
+        cache.addAll(['./', './manifest.json?v=3', './apple-touch-icon.png?v=2', './icon-512.png'])
       )
       .catch(() => {
         // Best-effort precache
@@ -36,6 +36,24 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
+
+  // Cache Google Fonts stylesheets & font files for instant 0ms native typography
+  if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') {
+    event.respondWith(
+      caches.match(request).then((cached) => {
+        if (cached) return cached;
+        return fetch(request).then((response) => {
+          if (response && response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          }
+          return response;
+        });
+      })
+    );
+    return;
+  }
+
   // Only cache same-origin app assets; never intercept Supabase, R2, or Google Auth
   if (url.origin !== self.location.origin) return;
 

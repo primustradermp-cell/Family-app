@@ -9,16 +9,41 @@
     -webkit-text-size-adjust: 100%;
     scroll-behavior: smooth;
     overflow-x: clip;
+    overscroll-behavior-y: none;
   }
 
   body {
     overflow-x: clip;
+    overscroll-behavior-y: none;
     background-color: #f5f2ea;
     transition: background-color 0.25s ease, color 0.25s ease;
   }
 
   .dark body {
     background-color: #261f1b;
+  }
+
+  /* Native iOS app touch feel: crisp instant taps, no accidental text/image callouts */
+  button,
+  a,
+  [role='button'],
+  nav,
+  header {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    touch-action: manipulation;
+  }
+
+  img {
+    -webkit-touch-callout: none;
+    -webkit-user-drag: none;
+  }
+
+  input,
+  textarea {
+    -webkit-user-select: text;
+    user-select: text;
   }
 
   /* Match native date/time pickers to light & dark themes */
