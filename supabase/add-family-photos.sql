@@ -3,6 +3,22 @@
 -- Run this once in the Supabase SQL Editor
 -- ==========================================
 
+-- 0. Ensure household membership helper exists (self-contained)
+create or replace function public.is_household_member(target_household_id uuid)
+returns boolean
+language sql
+security definer
+stable
+set search_path = public
+as $$
+    select exists (
+        select 1
+        from public.household_members
+        where household_id = target_household_id
+          and user_id = (select auth.uid())
+    );
+$$;
+
 -- 1. Create a PRIVATE storage bucket for household photos
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values (

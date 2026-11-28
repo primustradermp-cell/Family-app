@@ -308,8 +308,6 @@ export function Home({
             photos={photos}
             loading={photosLoading}
             setupRequired={photosSetupRequired}
-            membersById={membersById}
-            currentUser={user}
             onOpenManage={() => setIsPhotosModalOpen(true)}
           />
 
