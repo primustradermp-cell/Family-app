@@ -321,7 +321,7 @@ export function Header({
       <div className="flex items-start justify-between gap-3 sm:items-end">
         {/* Left: Stylish Italic Title + Prominent Greeting & Date */}
         <div className="min-w-0 flex-1 space-y-1">
-          <h1 className="font-brand italic truncate text-[30px] font-semibold leading-tight tracking-[-0.01em] text-charcoal-700 dark:text-charcoal-50 sm:text-[36px]">
+          <h1 className="font-brand italic pr-1.5 text-[28px] font-semibold leading-[1.18] tracking-[-0.01em] text-charcoal-700 [text-shadow:0_1px_12px_rgba(245,242,234,0.95)] dark:text-charcoal-50 dark:[text-shadow:0_1px_12px_rgba(38,31,27,0.65)] sm:text-[36px]">
             Our Family Hub
           </h1>
 
