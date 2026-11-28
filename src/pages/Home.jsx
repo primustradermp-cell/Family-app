@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, RefreshCw } from 'lucide-react';
+import { AlertCircle, ChevronRight, RefreshCw, ShoppingBag } from 'lucide-react';
 import { AddEventModal } from '../components/AddEventModal';
 import { ArchivedRemindersModal } from '../components/ArchivedRemindersModal';
 import { Calendar } from '../components/Calendar';
@@ -9,11 +9,13 @@ import { Header } from '../components/Header';
 import { ManagePhotosModal } from '../components/ManagePhotosModal';
 import { MobileQuickAction } from '../components/MobileQuickAction';
 import { ReminderBoard } from '../components/ReminderBoard';
+import { ShoppingListModal } from '../components/ShoppingListModal';
 import { ToastContainer } from '../components/Toast';
 import { useEvents } from '../hooks/useEvents';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { usePhotos } from '../hooks/usePhotos';
 import { useReminders } from '../hooks/useReminders';
+import { useShoppingList } from '../hooks/useShoppingList';
 import { useToast } from '../hooks/useToast';
 import { getTodayKey } from '../lib/dates';
 
@@ -34,6 +36,7 @@ export function Home({
   const [isEventModalOpen, setIsEventModalOpen] = useState(false);
   const [isArchivedOpen, setIsArchivedOpen] = useState(false);
   const [isPhotosModalOpen, setIsPhotosModalOpen] = useState(false);
+  const [isShoppingOpen, setIsShoppingOpen] = useState(false);
   const [eventModalDate, setEventModalDate] = useState(() => getTodayKey());
   const [editingEvent, setEditingEvent] = useState(null);
   const [activeEvent, setActiveEvent] = useState(null);
@@ -78,6 +81,17 @@ export function Home({
     uploadPhotos,
     deletePhoto,
   } = usePhotos(household.id, user.id);
+
+  const {
+    pendingItems: shoppingPending,
+    collectedItems: shoppingCollected,
+    loading: shoppingLoading,
+    setupRequired: shoppingSetupRequired,
+    addItem: addShoppingItem,
+    toggleCollected: toggleShoppingCollected,
+    deleteItem: deleteShoppingItem,
+    clearCollectedNow: clearShoppingCollected,
+  } = useShoppingList(household.id, user.id);
 
   // Keep open EventDetailModal updated if the other spouse edits or deletes it live
   useEffect(() => {
@@ -349,6 +363,29 @@ export function Home({
               />
             </div>
           </main>
+
+          {/* Quiet, tucked-away Shopping List trigger at the very bottom */}
+          <div className="mt-6 flex justify-center sm:mt-7">
+            <button
+              type="button"
+              onClick={() => setIsShoppingOpen(true)}
+              className="focus-ring inline-flex min-h-[44px] w-full max-w-sm items-center justify-between gap-3 rounded-2xl border border-cream-300/85 bg-cream-50/80 px-4 py-2.5 text-[14px] font-medium text-charcoal-600 shadow-card backdrop-blur-sm transition-all duration-150 hover:border-sage-300 hover:bg-cream-50 hover:text-charcoal-700 active:scale-[0.98] dark:border-charcoal-750/85 dark:bg-charcoal-800/80 dark:text-charcoal-200 dark:shadow-card-dark dark:hover:border-sage-350/45 dark:hover:text-charcoal-50"
+            >
+              <span className="inline-flex items-center gap-2.5">
+                <ShoppingBag className="h-4 w-4 text-sage-500 dark:text-sage-350" />
+                <span>Shopping List</span>
+              </span>
+
+              <span className="inline-flex items-center gap-1.5 text-[12.5px] text-charcoal-400 dark:text-charcoal-200/75">
+                {shoppingPending.length > 0 && (
+                  <span className="rounded-full bg-sage-100 px-2 py-0.5 text-[11.5px] font-semibold text-sage-600 dark:bg-sage-350/20 dark:text-sage-200">
+                    {shoppingPending.length}
+                  </span>
+                )}
+                <ChevronRight className="h-4 w-4 opacity-70" />
+              </span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -358,10 +395,26 @@ export function Home({
           isEventModalOpen ||
           Boolean(activeEvent) ||
           isArchivedOpen ||
-          isPhotosModalOpen
+          isPhotosModalOpen ||
+          isShoppingOpen
         }
         onAddEvent={() => handleOpenAddEvent(selectedDateKey)}
         onAddReminder={handleQuickAddReminderFocus}
+      />
+
+      <ShoppingListModal
+        isOpen={isShoppingOpen}
+        pendingItems={shoppingPending}
+        collectedItems={shoppingCollected}
+        loading={shoppingLoading}
+        setupRequired={shoppingSetupRequired}
+        membersById={membersById}
+        currentUser={user}
+        onClose={() => setIsShoppingOpen(false)}
+        onAddItem={addShoppingItem}
+        onToggleCollected={toggleShoppingCollected}
+        onDeleteItem={deleteShoppingItem}
+        onClearCollected={clearShoppingCollected}
       />
 
       <ManagePhotosModal
