@@ -59,13 +59,13 @@ alter table public.push_subscriptions
 enable row level security;
 
 drop policy if exists "Users can view their own push subscriptions" on public.push_subscriptions;
-create policy "Users can view their own push subscriptions"
+drop policy if exists "Household members can view push subscriptions" on public.push_subscriptions;
+create policy "Household members can view push subscriptions"
 on public.push_subscriptions
 for select
 to authenticated
 using (
-    user_id = (select auth.uid())
-    and public.is_household_member(household_id)
+    public.is_household_member(household_id)
 );
 
 drop policy if exists "Users can save their own push subscriptions" on public.push_subscriptions;

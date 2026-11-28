@@ -99,7 +99,16 @@ export async function sendTestPush() {
     body: { action: 'test' },
   });
   if (error) {
-    return { error: new Error(error.message || 'Could not send test notification.') };
+    let detailed = error.message || 'Could not send test notification.';
+    try {
+      if (error.context && typeof error.context.json === 'function') {
+        const body = await error.context.json();
+        if (body?.error) detailed = body.error;
+      }
+    } catch {
+      // Fall back to default error message
+    }
+    return { error: new Error(detailed) };
   }
   if (data?.error) {
     return { error: new Error(data.error) };

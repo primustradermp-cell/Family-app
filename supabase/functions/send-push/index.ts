@@ -2,20 +2,14 @@
  * Supabase Edge Function: send-push
  *
  * Zero-dependency Web Push sender (RFC 8291 aes128gcm + RFC 8292 VAPID ES256)
- * built purely with WebCrypto so it works reliably on iOS 16.4+ Safari PWAs,
- * Chrome, and Firefox with zero Node.js polyfills.
+ * using pure fetch + WebCrypto (matching r2-memories/index.ts) — no external
+ * packages and works cleanly on both legacy and new Supabase API key formats.
  *
  * Required Supabase Edge Function Secrets:
  *   VAPID_PUBLIC_KEY   - 65-byte uncompressed P-256 public key (base64url)
  *   VAPID_PRIVATE_KEY  - 32-byte raw P-256 private scalar (base64url)
  *   VAPID_SUBJECT      - optional contact URI (defaults to mailto:family@ourfamilyhub.app)
- *
- * Automatic Supabase secrets used:
- *   SUPABASE_URL
- *   SUPABASE_SERVICE_ROLE_KEY (reads household push subscriptions server-side)
  */
-
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -225,6 +219,44 @@ async function sendWebPush(
   };
 }
 
+function getServerAdminHeaders(): Record<string, string> | null {
+  const legacyServiceRole = (Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '').trim();
+  if (legacyServiceRole) {
+    return {
+      apikey: legacyServiceRole,
+      Authorization: `Bearer ${legacyServiceRole}`,
+    };
+  }
+  const secretKeysJson = Deno.env.get('SUPABASE_SECRET_KEYS');
+  if (secretKeysJson) {
+    try {
+      const parsed = JSON.parse(secretKeysJson);
+      const firstKey = Object.values(parsed)[0];
+      if (typeof firstKey === 'string' && firstKey.trim()) {
+        return {
+          apikey: firstKey.trim(),
+          Authorization: `Bearer ${firstKey.trim()}`,
+        };
+      }
+    } catch {
+      // Ignore parse errors
+    }
+  }
+  return null;
+}
+
+async function fetchJson(url: string, headers: Record<string, string>) {
+  const res = await fetch(url, { headers });
+  const text = await res.text().catch(() => '');
+  let data: unknown = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    data = text;
+  }
+  return { ok: res.ok, status: res.status, data };
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: CORS_HEADERS });
@@ -235,9 +267,8 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const supabaseUrl = Deno.env.get('SUPABASE_URL');
-    const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
-    const anonOrPublishableKey =
+    const supabaseUrl = (Deno.env.get('SUPABASE_URL') || '').replace(/\/+$/, '');
+    const supabaseApiKey =
       req.headers.get('apikey') || Deno.env.get('SUPABASE_ANON_KEY') || '';
     const vapidPublicKey = (Deno.env.get('VAPID_PUBLIC_KEY') || '').trim();
     const vapidPrivateKey = (Deno.env.get('VAPID_PRIVATE_KEY') || '').trim();
@@ -245,8 +276,8 @@ Deno.serve(async (req) => {
       Deno.env.get('VAPID_SUBJECT') || 'mailto:family@ourfamilyhub.app'
     ).trim();
 
-    if (!supabaseUrl || !serviceRoleKey) {
-      return jsonResponse({ error: 'Supabase environment not configured.' }, 500);
+    if (!supabaseUrl) {
+      return jsonResponse({ error: 'SUPABASE_URL is not configured.' }, 500);
     }
 
     const authHeader = req.headers.get('Authorization');
@@ -254,18 +285,18 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: 'Missing Authorization header.' }, 401);
     }
 
-    const userClient = createClient(supabaseUrl, anonOrPublishableKey || serviceRoleKey, {
-      global: { headers: { Authorization: authHeader } },
-      auth: { persistSession: false },
-    });
+    const userHeaders: Record<string, string> = {
+      Authorization: authHeader,
+      apikey: supabaseApiKey,
+    };
 
-    const {
-      data: { user },
-      error: authError,
-    } = await userClient.auth.getUser();
+    // 1. Verify caller's Supabase session using pure fetch (identical to r2-memories)
+    const userRes = await fetchJson(`${supabaseUrl}/auth/v1/user`, userHeaders);
+    const user = userRes.ok && typeof userRes.data === 'object' ? (userRes.data as Record<string, unknown>) : null;
+    const userId = typeof user?.id === 'string' ? user.id : null;
 
-    if (authError || !user) {
-      return jsonResponse({ error: 'Unauthorized' }, 401);
+    if (!userId) {
+      return jsonResponse({ error: 'Unauthorized session. Please sign in again.' }, 401);
     }
 
     const body = await req.json().catch(() => ({}));
@@ -279,43 +310,67 @@ Deno.serve(async (req) => {
     }
 
     if (!vapidPublicKey || !vapidPrivateKey) {
-      return jsonResponse({ error: 'Push VAPID secrets are not configured yet.' }, 500);
+      return jsonResponse({ sent: 0, error: 'Push VAPID secrets are not configured yet.' }, 200);
     }
 
-    const adminClient = createClient(supabaseUrl, serviceRoleKey, {
-      auth: { persistSession: false },
-    });
+    // 2. Verify household membership using the caller's own JWT (respects RLS)
+    const memberRes = await fetchJson(
+      `${supabaseUrl}/rest/v1/household_members?user_id=eq.${encodeURIComponent(
+        userId
+      )}&select=household_id,display_name&limit=1`,
+      userHeaders
+    );
 
-    // Verify caller belongs to a household and get their display name
-    const { data: membership, error: memberError } = await adminClient
-      .from('household_members')
-      .select('household_id, display_name')
-      .eq('user_id', user.id)
-      .limit(1)
-      .maybeSingle();
+    const membership =
+      memberRes.ok && Array.isArray(memberRes.data) && memberRes.data.length > 0
+        ? (memberRes.data[0] as { household_id?: string; display_name?: string })
+        : null;
 
-    if (memberError || !membership?.household_id) {
-      return jsonResponse({ error: 'Household membership required.' }, 403);
+    if (!membership?.household_id) {
+      return jsonResponse({ sent: 0, error: 'Household membership could not be verified.' }, 200);
     }
-
-    const senderName =
-      membership.display_name?.trim() ||
-      user.user_metadata?.full_name?.split(' ')[0] ||
-      user.email?.split('@')[0] ||
-      'Family';
 
     const householdId = membership.household_id;
+    const meta = (user?.user_metadata as Record<string, unknown> | undefined) || {};
+    const fullName = typeof meta.full_name === 'string' ? meta.full_name : '';
+    const email = typeof user?.email === 'string' ? user.email : '';
+    const senderName =
+      membership.display_name?.trim() ||
+      fullName.split(' ')[0] ||
+      email.split('@')[0] ||
+      'Family';
 
     if (action === 'test') {
-      const { data: ownSubs } = await adminClient
-        .from('push_subscriptions')
-        .select('id, endpoint, p256dh, auth')
-        .eq('household_id', householdId)
-        .eq('user_id', user.id);
+      // Uses the caller's own JWT — guaranteed to pass RLS for own subscriptions!
+      const subsRes = await fetchJson(
+        `${supabaseUrl}/rest/v1/push_subscriptions?household_id=eq.${encodeURIComponent(
+          householdId
+        )}&user_id=eq.${encodeURIComponent(userId)}&select=id,endpoint,p256dh,auth`,
+        userHeaders
+      );
 
-      const subs = ownSubs ?? [];
+      if (!subsRes.ok) {
+        return jsonResponse(
+          {
+            sent: 0,
+            error: `Could not read push_subscriptions (${subsRes.status}). Make sure add-push-notifications.sql was run.`,
+          },
+          200
+        );
+      }
+
+      const subs = Array.isArray(subsRes.data)
+        ? (subsRes.data as Array<{ id: string; endpoint: string; p256dh: string; auth: string }>)
+        : [];
+
       if (subs.length === 0) {
-        return jsonResponse({ sent: 0, error: 'No active push subscription found on this device.' }, 404);
+        return jsonResponse(
+          {
+            sent: 0,
+            error: 'No saved push subscription found yet. Toggle Notifications Off and back On.',
+          },
+          200
+        );
       }
 
       let sent = 0;
@@ -335,18 +390,26 @@ Deno.serve(async (req) => {
           vapidPrivateKey,
           vapidSubject
         );
-        if (res.ok) sent++;
-        else {
+        if (res.ok) {
+          sent++;
+        } else {
           lastError = `${res.status} ${res.errorText || ''}`.trim();
           if (res.expired) expiredIds.push(sub.id);
         }
       }
 
-      if (expiredIds.length > 0) {
-        await adminClient.from('push_subscriptions').delete().in('id', expiredIds);
+      for (const expiredId of expiredIds) {
+        await fetch(
+          `${supabaseUrl}/rest/v1/push_subscriptions?id=eq.${encodeURIComponent(expiredId)}`,
+          { method: 'DELETE', headers: userHeaders }
+        ).catch(() => {});
       }
 
-      return jsonResponse({ sent, total: subs.length, lastError: sent === 0 ? lastError : undefined });
+      return jsonResponse({
+        sent,
+        total: subs.length,
+        lastError: sent === 0 ? lastError : undefined,
+      });
     }
 
     if (action === 'notify') {
@@ -355,7 +418,7 @@ Deno.serve(async (req) => {
       const detail = String(body?.detail || '').trim().slice(0, 140);
 
       if (!itemTitle) {
-        return jsonResponse({ error: 'Missing notification title.' }, 400);
+        return jsonResponse({ sent: 0, error: 'Missing notification title.' }, 200);
       }
 
       let notifTitle = 'Our Family Hub';
@@ -372,14 +435,29 @@ Deno.serve(async (req) => {
         notifBody = itemTitle;
       }
 
-      // Send to everyone else in the household (don't notify the person who just added it)
-      const { data: targetSubs } = await adminClient
-        .from('push_subscriptions')
-        .select('id, endpoint, p256dh, auth')
-        .eq('household_id', householdId)
-        .neq('user_id', user.id);
+      const targetUrl = `${supabaseUrl}/rest/v1/push_subscriptions?household_id=eq.${encodeURIComponent(
+        householdId
+      )}&user_id=neq.${encodeURIComponent(userId)}&select=id,endpoint,p256dh,auth`;
 
-      const subs = targetSubs ?? [];
+      // Try caller JWT first (works when household SELECT policy is active), then server secret fallback
+      let queryHeaders = userHeaders;
+      let subsRes = await fetchJson(targetUrl, userHeaders);
+      if (!subsRes.ok || !Array.isArray(subsRes.data) || subsRes.data.length === 0) {
+        const adminHeaders = getServerAdminHeaders();
+        if (adminHeaders) {
+          const adminRes = await fetchJson(targetUrl, adminHeaders);
+          if (adminRes.ok && Array.isArray(adminRes.data)) {
+            subsRes = adminRes;
+            queryHeaders = adminHeaders;
+          }
+        }
+      }
+
+      const subs =
+        subsRes.ok && Array.isArray(subsRes.data)
+          ? (subsRes.data as Array<{ id: string; endpoint: string; p256dh: string; auth: string }>)
+          : [];
+
       if (subs.length === 0) {
         return jsonResponse({ sent: 0, recipients: 0 });
       }
@@ -409,16 +487,19 @@ Deno.serve(async (req) => {
         })
       );
 
-      if (expiredIds.length > 0) {
-        await adminClient.from('push_subscriptions').delete().in('id', expiredIds);
+      for (const expiredId of expiredIds) {
+        await fetch(
+          `${supabaseUrl}/rest/v1/push_subscriptions?id=eq.${encodeURIComponent(expiredId)}`,
+          { method: 'DELETE', headers: queryHeaders }
+        ).catch(() => {});
       }
 
       return jsonResponse({ sent, recipients: subs.length });
     }
 
-    return jsonResponse({ error: 'Unknown action.' }, 400);
+    return jsonResponse({ sent: 0, error: 'Unknown action.' }, 200);
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Push delivery failed.';
-    return jsonResponse({ error: message }, 500);
+    return jsonResponse({ sent: 0, error: message }, 200);
   }
 });
