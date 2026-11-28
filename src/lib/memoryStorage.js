@@ -1,15 +1,9 @@
-import * as tus from 'tus-js-client';
 import { supabase } from './supabase';
 
 export const MEMORIES_BUCKET = 'family-memories';
 
-// Files >= 6 MB automatically use Supabase TUS resumable chunked uploads
-const TUS_THRESHOLD_BYTES = 6 * 1024 * 1024;
-const TUS_CHUNK_SIZE = 6 * 1024 * 1024;
-
-// Default UI safety cap (configurable via VITE_MAX_MEMORY_UPLOAD_MB;
-// note Supabase Free tier enforces 50 MB max per file at the Storage server)
-const CONFIGURED_MAX_MB = Number(import.meta.env.VITE_MAX_MEMORY_UPLOAD_MB) || 2048;
+// Single PUT upload to Cloudflare R2 supports up to 5 GiB (5,000 MB)
+const CONFIGURED_MAX_MB = Number(import.meta.env.VITE_MAX_MEMORY_UPLOAD_MB) || 4096;
 export const MAX_MEMORY_UPLOAD_BYTES = CONFIGURED_MAX_MB * 1024 * 1024;
 
 const UUID_REGEX =
@@ -17,6 +11,7 @@ const UUID_REGEX =
 
 const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL || '').trim().replace(/\/+$/, '');
 const SUPABASE_ANON_KEY = (import.meta.env.VITE_SUPABASE_ANON_KEY || '').trim();
+const R2_EDGE_FUNCTION_URL = `${SUPABASE_URL}/functions/v1/r2-memories`;
 
 export function generateMemoryId() {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -74,19 +69,6 @@ export function isValidMemoryPath(storagePath, householdId, memoryId) {
   return storagePath.startsWith(`${householdId}/${memoryId}/`);
 }
 
-function getTusEndpoint() {
-  try {
-    const parsed = new URL(SUPABASE_URL);
-    // Supabase recommends the direct storage hostname for TUS resumable uploads
-    const storageHost = parsed.hostname.endsWith('.supabase.co')
-      ? parsed.hostname.replace('.supabase.co', '.storage.supabase.co')
-      : parsed.hostname;
-    return `${parsed.protocol}//${storageHost}/storage/v1/upload/resumable`;
-  } catch {
-    return `${SUPABASE_URL}/storage/v1/upload/resumable`;
-  }
-}
-
 async function getFreshAccessToken() {
   if (!supabase) throw new Error('Supabase is not configured.');
   const { data, error } = await supabase.auth.getSession();
@@ -96,35 +78,55 @@ async function getFreshAccessToken() {
   return data.session.access_token;
 }
 
-function friendlyUploadError(status, responseText) {
-  if (status === 413 || /exceeded the maximum allowed size|payload too large/i.test(responseText || '')) {
-    return new Error(
-      'This file exceeds your Supabase Storage file size limit (50 MB on Supabase Free tier; upgrade to Supabase Pro for large 4K videos up to 50 GB).'
+/**
+ * Calls the private `r2-memories` Supabase Edge Function using the user's own JWT.
+ */
+async function callR2Signer(payload) {
+  const accessToken = await getFreshAccessToken();
+
+  let response;
+  try {
+    response = await fetch(R2_EDGE_FUNCTION_URL, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        apikey: SUPABASE_ANON_KEY,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch {
+    throw new Error(
+      'Could not reach the r2-memories Edge Function. Make sure it is deployed in Supabase.'
     );
   }
-  if (status === 401 || status === 403) {
-    return new Error('Permission denied for private household storage. Please check your sign-in.');
+
+  let data = null;
+  try {
+    data = await response.json();
+  } catch {
+    // Non-JSON response
   }
-  if (status === 404 || /bucket not found/i.test(responseText || '')) {
-    return new Error('The private family-memories storage bucket has not been created yet.');
+
+  if (!response.ok) {
+    if (response.status === 404) {
+      throw new Error(
+        'Deploy the r2-memories Edge Function in Supabase to enable Cloudflare R2 storage.'
+      );
+    }
+    throw new Error(
+      data?.error || `Storage authorisation failed (HTTP ${response.status}).`
+    );
   }
-  return new Error(responseText || `Upload failed (HTTP ${status || 'network error'}).`);
+
+  return data;
 }
 
-function uploadViaXhr({ file, storagePath, mimeType, accessToken, onProgress }) {
+function putFileToPresignedUrl({ fileOrBlob, signedUrl, mimeType, onProgress }) {
   return new Promise((resolve, reject) => {
-    const encodedPath = storagePath
-      .split('/')
-      .map((seg) => encodeURIComponent(seg))
-      .join('/');
-
     const xhr = new XMLHttpRequest();
-    xhr.open('POST', `${SUPABASE_URL}/storage/v1/object/${MEMORIES_BUCKET}/${encodedPath}`);
-    xhr.setRequestHeader('Authorization', `Bearer ${accessToken}`);
-    xhr.setRequestHeader('apikey', SUPABASE_ANON_KEY);
+    xhr.open('PUT', signedUrl);
     xhr.setRequestHeader('Content-Type', mimeType || 'application/octet-stream');
-    xhr.setRequestHeader('x-upsert', 'false');
-    xhr.setRequestHeader('cache-control', '3600');
 
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable && typeof onProgress === 'function') {
@@ -135,89 +137,38 @@ function uploadViaXhr({ file, storagePath, mimeType, accessToken, onProgress }) 
 
     xhr.onload = () => {
       if (xhr.status >= 200 && xhr.status < 300) {
-        onProgress?.(100, file.size, file.size);
-        resolve();
-      } else if (xhr.status === 409) {
-        // Object already exists at deterministic path (safe idempotent retry)
-        onProgress?.(100, file.size, file.size);
+        onProgress?.(100, fileOrBlob.size, fileOrBlob.size);
         resolve();
       } else {
-        reject(friendlyUploadError(xhr.status, xhr.responseText));
+        reject(
+          new Error(
+            xhr.status === 403
+              ? 'Cloudflare R2 rejected the upload signature. Double-check your R2 keys and bucket name.'
+              : `Cloudflare R2 upload failed (HTTP ${xhr.status}).`
+          )
+        );
       }
     };
 
     xhr.onerror = () => {
-      reject(new Error('Network error while uploading. Please check your connection and retry.'));
+      reject(
+        new Error(
+          'Upload blocked or connection lost. Check your internet connection and R2 CORS settings.'
+        )
+      );
     };
 
     xhr.onabort = () => {
       reject(new Error('Upload was interrupted.'));
     };
 
-    // Send raw, untouched File bytes directly — zero compression or conversion
-    xhr.send(file);
-  });
-}
-
-function uploadViaTus({ file, storagePath, mimeType, accessToken, onProgress }) {
-  return new Promise((resolve, reject) => {
-    const upload = new tus.Upload(file, {
-      endpoint: getTusEndpoint(),
-      retryDelays: [0, 3000, 5000, 10000, 20000],
-      headers: {
-        authorization: `Bearer ${accessToken}`,
-        apikey: SUPABASE_ANON_KEY,
-        'x-upsert': 'false',
-      },
-      uploadDataDuringCreation: true,
-      removeFingerprintOnSuccess: true,
-      metadata: {
-        bucketName: MEMORIES_BUCKET,
-        objectName: storagePath,
-        contentType: mimeType || 'application/octet-stream',
-        cacheControl: '3600',
-      },
-      chunkSize: TUS_CHUNK_SIZE,
-      onError: (err) => {
-        const status = err?.originalResponse?.getStatus?.() || 0;
-        const body = err?.originalResponse?.getBody?.() || err?.message || '';
-        if (status === 409) {
-          onProgress?.(100, file.size, file.size);
-          resolve();
-          return;
-        }
-        reject(friendlyUploadError(status, body));
-      },
-      onProgress: (bytesUploaded, bytesTotal) => {
-        if (bytesTotal > 0 && typeof onProgress === 'function') {
-          const pct = Math.min(99, Math.round((bytesUploaded / bytesTotal) * 100));
-          onProgress(pct, bytesUploaded, bytesTotal);
-        }
-      },
-      onSuccess: () => {
-        onProgress?.(100, file.size, file.size);
-        resolve();
-      },
-    });
-
-    // Resume interrupted uploads automatically where browser storage supports it
-    upload
-      .findPreviousUploads()
-      .then((previousUploads) => {
-        if (previousUploads.length > 0) {
-          upload.resumeFromPreviousUpload(previousUploads[0]);
-        }
-        upload.start();
-      })
-      .catch(() => {
-        upload.start();
-      });
+    // Send raw, untouched File bytes directly — zero compression or re-encoding
+    xhr.send(fileOrBlob);
   });
 }
 
 /**
- * Uploads the ORIGINAL untouched photo or video bytes directly to private Supabase Storage.
- * Uses TUS resumable chunked uploads for large files (>= 6 MB) and XHR progress for smaller files.
+ * Uploads the ORIGINAL untouched photo or 4K video bytes directly to private Cloudflare R2.
  */
 export async function uploadOriginalMemoryFile({
   file,
@@ -231,19 +182,30 @@ export async function uploadOriginalMemoryFile({
     throw new Error('Blocked unsafe storage path.');
   }
   if (file.size > MAX_MEMORY_UPLOAD_BYTES) {
-    throw new Error(`File exceeds the configured maximum upload size (${CONFIGURED_MAX_MB} MB).`);
+    throw new Error(`File exceeds the maximum upload size (${CONFIGURED_MAX_MB} MB).`);
   }
 
-  const accessToken = await getFreshAccessToken();
+  const { signedUrl } = await callR2Signer({
+    action: 'sign-put',
+    householdId,
+    memoryId,
+    storagePath,
+  });
 
-  if (file.size >= TUS_THRESHOLD_BYTES) {
-    return uploadViaTus({ file, storagePath, mimeType, accessToken, onProgress });
+  if (!signedUrl) {
+    throw new Error('Could not obtain a secure upload URL.');
   }
-  return uploadViaXhr({ file, storagePath, mimeType, accessToken, onProgress });
+
+  return putFileToPresignedUrl({
+    fileOrBlob: file,
+    signedUrl,
+    mimeType,
+    onProgress,
+  });
 }
 
 /**
- * Uploads a SEPARATE lightweight thumbnail/poster derivative.
+ * Uploads a SEPARATE lightweight thumbnail/poster derivative to private Cloudflare R2.
  * Never replaces the original file; failures are swallowed gracefully so original upload succeeds.
  */
 export async function uploadSeparateThumbnail({
@@ -253,32 +215,40 @@ export async function uploadSeparateThumbnail({
   memoryId,
   thumbnailPath,
 }) {
-  if (!supabase || !blob || !isValidMemoryPath(thumbnailPath, householdId, memoryId)) {
+  if (!blob || !isValidMemoryPath(thumbnailPath, householdId, memoryId)) {
     return null;
   }
 
-  const { error } = await supabase.storage
-    .from(MEMORIES_BUCKET)
-    .upload(thumbnailPath, blob, {
-      contentType: contentType || 'image/webp',
-      cacheControl: '3600',
-      upsert: true,
+  try {
+    const { signedUrl } = await callR2Signer({
+      action: 'sign-put',
+      householdId,
+      memoryId,
+      storagePath: thumbnailPath,
     });
+    if (!signedUrl) return null;
 
-  if (error) return null;
-  return thumbnailPath;
+    await putFileToPresignedUrl({
+      fileOrBlob: blob,
+      signedUrl,
+      mimeType: contentType || 'image/webp',
+    });
+    return thumbnailPath;
+  } catch {
+    return null;
+  }
 }
 
 /**
- * Safety-gated short-lived signed URL for an ORIGINAL full-resolution photo or video.
- * Never uses getPublicUrl() and never accepts arbitrary browser paths.
+ * Safety-gated short-lived (60s) presigned R2 URL for an ORIGINAL full-resolution photo or video.
+ * Server verifies household membership AND database record before signing.
  */
 export async function createValidatedOriginalSignedUrl(
   memory,
   householdId,
   expiresInSeconds = 60
 ) {
-  if (!supabase || !memory || !householdId) {
+  if (!memory || !householdId) {
     throw new Error('Authorised household session required.');
   }
   if (memory.household_id !== householdId) {
@@ -288,75 +258,61 @@ export async function createValidatedOriginalSignedUrl(
     throw new Error('Access denied: invalid storage path.');
   }
 
-  // Confirm active auth session before signing
-  await getFreshAccessToken();
+  const { signedUrl } = await callR2Signer({
+    action: 'sign-get',
+    householdId,
+    memoryId: memory.id,
+    storagePath: memory.storage_path,
+    expiresIn: expiresInSeconds,
+  });
 
-  const { data, error } = await supabase.storage
-    .from(MEMORIES_BUCKET)
-    .createSignedUrl(memory.storage_path, expiresInSeconds);
-
-  if (error || !data?.signedUrl) {
-    throw new Error(error?.message || 'Unable to generate secure media link.');
+  if (!signedUrl) {
+    throw new Error('Unable to generate secure media link.');
   }
 
-  return data.signedUrl;
+  return signedUrl;
 }
 
 /**
- * Batch-signs private grid thumbnail URLs only (never downloads 4K videos for grid browsing).
+ * Batch-signs private grid thumbnail URLs from Cloudflare R2 in a single verified request.
  */
 export async function createValidatedThumbnailUrlMap(
   memories,
   householdId,
   expiresInSeconds = 300
 ) {
-  if (!supabase || !householdId || !memories?.length) {
+  if (!householdId || !memories?.length) {
     return new Map();
   }
 
-  const pathsToSign = [];
-  const memoryIdByPath = new Map();
+  const memoryIds = memories
+    .filter((m) => m.household_id === householdId && m.id)
+    .map((m) => m.id);
 
-  for (const memory of memories) {
-    if (memory.household_id !== householdId) continue;
+  if (!memoryIds.length) return new Map();
 
-    if (
-      memory.thumbnail_path &&
-      isValidMemoryPath(memory.thumbnail_path, householdId, memory.id)
-    ) {
-      pathsToSign.push(memory.thumbnail_path);
-      memoryIdByPath.set(memory.thumbnail_path, memory.id);
-    } else if (
-      memory.media_type === 'image' &&
-      memory.file_size <= 8 * 1024 * 1024 &&
-      isValidMemoryPath(memory.storage_path, householdId, memory.id)
-    ) {
-      // Lightweight fallback for small browser-displayable images uploaded without a separate thumbnail
-      pathsToSign.push(memory.storage_path);
-      memoryIdByPath.set(memory.storage_path, memory.id);
+  try {
+    const { urls } = await callR2Signer({
+      action: 'sign-get-batch',
+      householdId,
+      memoryIds,
+      expiresIn: expiresInSeconds,
+    });
+
+    const map = new Map();
+    if (urls && typeof urls === 'object') {
+      for (const [id, url] of Object.entries(urls)) {
+        if (url) map.set(id, url);
+      }
     }
+    return map;
+  } catch {
+    return new Map();
   }
-
-  if (!pathsToSign.length) return new Map();
-
-  const { data, error } = await supabase.storage
-    .from(MEMORIES_BUCKET)
-    .createSignedUrls(pathsToSign, expiresInSeconds);
-
-  if (error || !data) return new Map();
-
-  const urlByMemoryId = new Map();
-  for (const item of data) {
-    const memoryId = memoryIdByPath.get(item.path);
-    if (memoryId && item.signedUrl) {
-      urlByMemoryId.set(memoryId, item.signedUrl);
-    }
-  }
-  return urlByMemoryId;
 }
 
 /**
- * Downloads the exact ORIGINAL file (never thumbnail, never compressed) and opens the
+ * Downloads the exact ORIGINAL untouched file from Cloudflare R2 and opens the
  * iOS Share Sheet ("Save Image" / "Save Video") where supported, falling back to download.
  */
 export async function saveOriginalMemoryToDevice(memory, householdId) {
@@ -368,10 +324,9 @@ export async function saveOriginalMemoryToDevice(memory, householdId) {
   }
 
   const blob = await response.blob();
-  const filename = memory.original_filename || `family-memory`;
+  const filename = memory.original_filename || 'family-memory';
   const mimeType = memory.mime_type || blob.type || 'application/octet-stream';
 
-  // Prefer native Web Share API with File on iOS Safari & installed PWAs
   try {
     if (typeof File !== 'undefined' && typeof navigator?.share === 'function') {
       const shareFile = new File([blob], filename, { type: mimeType });
@@ -384,14 +339,11 @@ export async function saveOriginalMemoryToDevice(memory, householdId) {
       }
     }
   } catch (err) {
-    // User cancelling the iOS share sheet is not an error
     if (err?.name === 'AbortError') {
       return { method: 'cancelled' };
     }
-    // Otherwise fall through to direct browser download
   }
 
-  // Standard direct file download fallback (Desktop & non-file-share browsers)
   const blobUrl = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = blobUrl;
