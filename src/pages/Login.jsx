@@ -26,28 +26,34 @@ function GoogleMark() {
 
 export function Login({ onSignIn, signingIn, authError, isDark, onToggleTheme }) {
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center bg-cream-100 px-4 py-10 transition-colors duration-200 dark:bg-charcoal-900">
-      <div className="fixed right-5 top-5">
+    <main className="hub-canvas pt-safe pb-safe px-safe flex min-h-screen flex-col items-center justify-center transition-colors duration-200">
+      <div
+        className="fixed z-20"
+        style={{
+          top: 'max(1rem, env(safe-area-inset-top))',
+          right: 'max(1rem, env(safe-area-inset-right))',
+        }}
+      >
         <ThemeToggle isDark={isDark} onToggle={onToggleTheme} />
       </div>
 
-      <div className="w-full max-w-md rounded-sheet border border-cream-300/90 bg-white p-8 text-center shadow-card dark:border-charcoal-700/70 dark:bg-charcoal-800 dark:shadow-card-dark sm:p-10">
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-sage-100 text-sage-600 dark:bg-sage-500/20 dark:text-sage-300">
-          <Heart className="h-6 w-6 fill-sage-400/30" strokeWidth={1.9} />
+      <div className="w-full max-w-md rounded-sheet border border-cream-300 bg-cream-50 p-7 text-center shadow-card dark:border-charcoal-750 dark:bg-charcoal-800 dark:shadow-card-dark sm:p-10">
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-sage-100 text-sage-600 dark:bg-sage-350/20 dark:text-sage-200">
+          <Heart className="h-6 w-6 fill-sage-400/30 dark:fill-sage-350/30" strokeWidth={1.9} />
         </div>
 
-        <h1 className="mt-6 text-[28px] font-semibold tracking-tight text-charcoal-700 dark:text-charcoal-50">
+        <h1 className="mt-6 text-[28px] font-semibold tracking-[-0.02em] text-charcoal-700 dark:text-charcoal-50 sm:text-[30px]">
           Our Family Hub
         </h1>
 
-        <p className="mt-2.5 text-[15px] leading-relaxed text-charcoal-500 dark:text-charcoal-200">
+        <p className="mt-2.5 text-[15px] leading-relaxed text-charcoal-400 dark:text-charcoal-200">
           A calm, private space for our shared calendar, family plans, and everyday reminders.
         </p>
 
         {authError && (
           <div
             role="alert"
-            className="mt-5 flex items-start gap-2.5 rounded-2xl border border-terracotta-200 bg-terracotta-50 px-4 py-3 text-left text-xs font-medium text-terracotta-600 dark:border-terracotta-400/30 dark:bg-terracotta-400/15 dark:text-terracotta-200"
+            className="mt-5 flex items-start gap-2.5 rounded-2xl border border-terracotta-200 bg-terracotta-50 px-4 py-3 text-left text-[13.5px] font-medium text-terracotta-600 dark:border-terracotta-300/35 dark:bg-terracotta-300/15 dark:text-terracotta-200"
           >
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{authError}</span>
@@ -58,13 +64,13 @@ export function Login({ onSignIn, signingIn, authError, isDark, onToggleTheme })
           type="button"
           onClick={onSignIn}
           disabled={signingIn}
-          className="focus-ring mt-7 inline-flex min-h-[50px] w-full items-center justify-center gap-3 rounded-full border border-cream-300 bg-cream-50 px-6 py-3 text-[15px] font-medium text-charcoal-700 shadow-sm transition-all duration-200 hover:border-sage-300 hover:bg-white hover:shadow-card active:scale-[0.98] disabled:opacity-60 dark:border-charcoal-700 dark:bg-charcoal-850 dark:text-charcoal-50 dark:hover:border-sage-500/50 dark:hover:bg-charcoal-700"
+          className="focus-ring mt-7 inline-flex min-h-[52px] w-full items-center justify-center gap-3 rounded-full border border-cream-300 bg-cream-200/55 px-6 py-3 text-[15.5px] font-medium text-charcoal-700 shadow-sm transition-all duration-200 hover:border-sage-300 hover:bg-cream-50 hover:shadow-card active:scale-[0.98] disabled:opacity-60 dark:border-charcoal-750 dark:bg-charcoal-850 dark:text-charcoal-50 dark:hover:border-sage-350/50 dark:hover:bg-charcoal-750"
         >
           <GoogleMark />
           <span>{signingIn ? 'Redirecting to Google…' : 'Continue with Google'}</span>
         </button>
 
-        <p className="mt-6 text-xs text-charcoal-400">
+        <p className="mt-6 text-[13px] text-charcoal-400 dark:text-charcoal-200/75">
           Private to our household — synced live across both accounts.
         </p>
       </div>

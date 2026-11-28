@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { CheckCircle2, ChevronDown, ChevronRight } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { CheckCircle2, ChevronDown, ChevronRight, Pin } from 'lucide-react';
 import { QuickAddReminder } from './QuickAddReminder';
 import { ReminderItem } from './ReminderItem';
 
@@ -7,6 +7,7 @@ export function ReminderBoard({
   activeReminders,
   completedReminders,
   loading,
+  quickAddInputRef,
   onAddReminder,
   onToggleComplete,
   onTogglePin,
@@ -15,53 +16,104 @@ export function ReminderBoard({
 }) {
   const [showCompleted, setShowCompleted] = useState(false);
 
+  const { pinnedReminders, regularReminders } = useMemo(() => {
+    const pinned = [];
+    const regular = [];
+    for (const item of activeReminders) {
+      if (item.is_pinned) {
+        pinned.push(item);
+      } else {
+        regular.push(item);
+      }
+    }
+    return { pinnedReminders: pinned, regularReminders: regular };
+  }, [activeReminders]);
+
   return (
     <section
+      id="key-reminders"
       aria-label="Key Reminders"
-      className="rounded-card border border-cream-300/90 bg-white p-5 shadow-card transition-colors duration-200 dark:border-charcoal-700/60 dark:bg-charcoal-800 dark:shadow-card-dark sm:p-6"
+      className="rounded-card border border-cream-300 bg-cream-50 p-4 shadow-card transition-colors duration-200 dark:border-charcoal-750 dark:bg-charcoal-800 dark:shadow-card-dark sm:p-6"
     >
       {/* Section Heading */}
       <div>
-        <h2 className="text-lg font-semibold tracking-tight text-charcoal-700 dark:text-charcoal-50 sm:text-xl">
+        <h2 className="text-[20px] font-semibold tracking-[-0.015em] text-charcoal-700 dark:text-charcoal-50 sm:text-[21px]">
           Key Reminders
         </h2>
-        <p className="mt-0.5 text-sm text-charcoal-500 dark:text-charcoal-200">
+        <p className="mt-0.5 text-[13.5px] text-charcoal-400 dark:text-charcoal-200 sm:text-sm">
           The little things that keep us organised.
         </p>
       </div>
 
       {/* Quick-add bar */}
-      <div className="mt-5">
-        <QuickAddReminder onAdd={onAddReminder} />
+      <div className="mt-4 sm:mt-5">
+        <QuickAddReminder onAdd={onAddReminder} inputRef={quickAddInputRef} />
       </div>
 
-      {/* Active reminders list */}
-      <div className="mt-4 space-y-2.5">
+      {/* Pinned & Active Reminders */}
+      <div className="mt-4 space-y-4">
         {loading ? (
           <div className="space-y-2.5">
-            <div className="h-[66px] animate-pulse rounded-2xl bg-cream-200/70 dark:bg-charcoal-700/40" />
-            <div className="h-[66px] animate-pulse rounded-2xl bg-cream-200/50 dark:bg-charcoal-700/30" />
-            <div className="h-[66px] animate-pulse rounded-2xl bg-cream-200/40 dark:bg-charcoal-700/20" />
+            <div className="h-[68px] animate-pulse rounded-2xl bg-cream-200/80 dark:bg-charcoal-750/50" />
+            <div className="h-[68px] animate-pulse rounded-2xl bg-cream-200/55 dark:bg-charcoal-750/35" />
+            <div className="h-[68px] animate-pulse rounded-2xl bg-cream-200/40 dark:bg-charcoal-750/25" />
           </div>
         ) : activeReminders.length > 0 ? (
-          activeReminders.map((reminder) => (
-            <ReminderItem
-              key={reminder.id}
-              reminder={reminder}
-              onToggleComplete={onToggleComplete}
-              onTogglePin={onTogglePin}
-              onUpdate={onUpdateReminder}
-              onDelete={onDeleteReminder}
-            />
-          ))
+          <>
+            {pinnedReminders.length > 0 && (
+              <div className="space-y-2">
+                <div className="flex items-center gap-1.5 px-1 text-[11.5px] font-medium uppercase tracking-wider text-terracotta-500 dark:text-terracotta-300">
+                  <Pin className="h-3 w-3 fill-current" />
+                  <span>Pinned</span>
+                </div>
+                <div className="space-y-2">
+                  {pinnedReminders.map((reminder) => (
+                    <ReminderItem
+                      key={reminder.id}
+                      reminder={reminder}
+                      onToggleComplete={onToggleComplete}
+                      onTogglePin={onTogglePin}
+                      onUpdate={onUpdateReminder}
+                      onDelete={onDeleteReminder}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {regularReminders.length > 0 && (
+              <div className="space-y-2">
+                {pinnedReminders.length > 0 && (
+                  <p className="px-1 text-[11.5px] font-medium uppercase tracking-wider text-charcoal-400 dark:text-charcoal-200/80">
+                    Active
+                  </p>
+                )}
+                <div className="space-y-2">
+                  {regularReminders.map((reminder) => (
+                    <ReminderItem
+                      key={reminder.id}
+                      reminder={reminder}
+                      onToggleComplete={onToggleComplete}
+                      onTogglePin={onTogglePin}
+                      onUpdate={onUpdateReminder}
+                      onDelete={onDeleteReminder}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+          </>
         ) : (
-          <div className="rounded-2xl border border-dashed border-cream-300 bg-cream-50/70 px-5 py-8 text-center dark:border-charcoal-700/70 dark:bg-charcoal-850/50">
-            <CheckCircle2 className="mx-auto h-6 w-6 text-sage-400/80" strokeWidth={1.7} />
-            <p className="mt-2.5 text-sm font-medium text-charcoal-700 dark:text-charcoal-50">
+          <div className="rounded-2xl border border-dashed border-cream-300 bg-cream-200/45 px-4 py-5 text-center dark:border-charcoal-750 dark:bg-charcoal-850/60 sm:py-7">
+            <CheckCircle2
+              className="mx-auto h-5 w-5 text-sage-400 dark:text-sage-350"
+              strokeWidth={1.8}
+            />
+            <p className="mt-2 text-[15px] font-medium text-charcoal-700 dark:text-charcoal-50">
               All caught up for now.
             </p>
-            <p className="mt-1 text-xs text-charcoal-500 dark:text-charcoal-200">
-              Jot down a quick note above whenever something comes to mind.
+            <p className="mt-0.5 text-[13.5px] text-charcoal-400 dark:text-charcoal-200">
+              Jot down a quick note whenever something comes to mind.
             </p>
           </div>
         )}
@@ -69,28 +121,28 @@ export function ReminderBoard({
 
       {/* Collapsible Completed section */}
       {!loading && completedReminders.length > 0 && (
-        <div className="mt-5 border-t border-cream-300/80 pt-4 dark:border-charcoal-700/60">
+        <div className="mt-5 border-t border-cream-300/90 pt-3.5 dark:border-charcoal-750">
           <button
             type="button"
             onClick={() => setShowCompleted((prev) => !prev)}
             aria-expanded={showCompleted}
-            className="focus-ring flex w-full items-center justify-between rounded-xl px-1.5 py-1.5 text-left text-xs font-medium text-charcoal-500 transition-colors hover:text-charcoal-700 dark:text-charcoal-200 dark:hover:text-charcoal-50"
+            className="focus-ring flex min-h-[44px] w-full items-center justify-between rounded-xl px-2 py-1.5 text-left text-[13.5px] font-medium text-charcoal-500 transition-colors hover:bg-cream-200/60 hover:text-charcoal-700 dark:text-charcoal-200 dark:hover:bg-charcoal-750/50 dark:hover:text-charcoal-50"
           >
             <span className="inline-flex items-center gap-1.5">
               {showCompleted ? (
-                <ChevronDown className="h-4 w-4 text-charcoal-400" />
+                <ChevronDown className="h-4 w-4 text-charcoal-400 dark:text-charcoal-200" />
               ) : (
-                <ChevronRight className="h-4 w-4 text-charcoal-400" />
+                <ChevronRight className="h-4 w-4 text-charcoal-400 dark:text-charcoal-200" />
               )}
               <span>Completed</span>
             </span>
-            <span className="rounded-full bg-sage-100/90 px-2.5 py-0.5 text-[11px] font-medium text-sage-600 dark:bg-sage-500/15 dark:text-sage-300">
+            <span className="rounded-full bg-sage-100/90 px-2.5 py-0.5 text-xs font-medium text-sage-600 dark:bg-sage-350/20 dark:text-sage-200">
               {completedReminders.length}
             </span>
           </button>
 
           {showCompleted && (
-            <div className="mt-2.5 space-y-2 animate-fade-in">
+            <div className="mt-2 space-y-2 animate-fade-in">
               {completedReminders.map((reminder) => (
                 <ReminderItem
                   key={reminder.id}

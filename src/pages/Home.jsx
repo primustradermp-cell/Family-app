@@ -4,6 +4,7 @@ import { AddEventModal } from '../components/AddEventModal';
 import { Calendar } from '../components/Calendar';
 import { EventDetailModal } from '../components/EventDetailModal';
 import { Header } from '../components/Header';
+import { MobileQuickAction } from '../components/MobileQuickAction';
 import { ReminderBoard } from '../components/ReminderBoard';
 import { ToastContainer } from '../components/Toast';
 import { useEvents } from '../hooks/useEvents';
@@ -19,6 +20,7 @@ export function Home({ user, household, isDark, onToggleTheme, onSignOut }) {
   const [editingEvent, setEditingEvent] = useState(null);
   const [activeEvent, setActiveEvent] = useState(null);
 
+  const quickAddInputRef = useRef(null);
   const isOnline = useOnlineStatus();
   const { toasts, showToast, dismissToast } = useToast();
 
@@ -103,6 +105,14 @@ export function Home({ user, household, isDark, onToggleTheme, onSignOut }) {
     setEditingEvent(null);
     setEventModalDate(dateKey || selectedDateKey);
     setIsEventModalOpen(true);
+  };
+
+  const handleQuickAddReminderFocus = () => {
+    const section = document.getElementById('key-reminders');
+    section?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setTimeout(() => {
+      quickAddInputRef.current?.focus();
+    }, 260);
   };
 
   const handleOpenEditEvent = (event) => {
@@ -197,20 +207,21 @@ export function Home({ user, household, isDark, onToggleTheme, onSignOut }) {
   const dataError = eventsError || remindersError;
 
   return (
-    <div className="min-h-screen bg-cream-100 pb-14 transition-colors duration-200 dark:bg-charcoal-900">
-      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+    <div className="hub-canvas pb-safe-page min-h-screen transition-colors duration-200">
+      <div className="px-safe mx-auto max-w-6xl sm:px-6 lg:px-8">
         <Header
           syncState={syncState}
           isDark={isDark}
           onToggleTheme={onToggleTheme}
           user={user}
+          householdName={household?.name}
           onSignOut={onSignOut}
         />
 
         {dataError && (
           <div
             role="alert"
-            className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-terracotta-200 bg-terracotta-50 px-4 py-3 text-sm text-terracotta-600 dark:border-terracotta-400/30 dark:bg-terracotta-400/15 dark:text-terracotta-200"
+            className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-terracotta-200 bg-terracotta-50 px-4 py-3 text-[14px] text-terracotta-600 dark:border-terracotta-300/35 dark:bg-terracotta-300/15 dark:text-terracotta-200"
           >
             <div className="flex items-center gap-2.5">
               <AlertCircle className="h-4 w-4 shrink-0" />
@@ -222,7 +233,7 @@ export function Home({ user, household, isDark, onToggleTheme, onSignOut }) {
                 refetchEvents();
                 refetchReminders();
               }}
-              className="focus-ring inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-medium text-terracotta-600 shadow-sm transition-colors hover:bg-cream-100 dark:bg-charcoal-800 dark:text-terracotta-200"
+              className="focus-ring inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-cream-50 px-3.5 py-1 text-xs font-medium text-terracotta-600 shadow-sm transition-colors hover:bg-cream-200 dark:bg-charcoal-800 dark:text-terracotta-200"
             >
               <RefreshCw className="h-3.5 w-3.5" />
               <span>Retry</span>
@@ -230,7 +241,7 @@ export function Home({ user, household, isDark, onToggleTheme, onSignOut }) {
           </div>
         )}
 
-        <main className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12 lg:gap-7">
+        <main className="grid grid-cols-1 items-start gap-5 sm:gap-6 lg:grid-cols-12 lg:gap-7">
           <div className="lg:col-span-7">
             <Calendar
               events={events}
@@ -247,6 +258,7 @@ export function Home({ user, household, isDark, onToggleTheme, onSignOut }) {
               activeReminders={activeReminders}
               completedReminders={completedReminders}
               loading={remindersLoading && !remindersLoaded}
+              quickAddInputRef={quickAddInputRef}
               onAddReminder={handleAddReminder}
               onToggleComplete={handleToggleReminderComplete}
               onTogglePin={handleToggleReminderPin}
@@ -256,6 +268,12 @@ export function Home({ user, household, isDark, onToggleTheme, onSignOut }) {
           </div>
         </main>
       </div>
+
+      <MobileQuickAction
+        hidden={isEventModalOpen || Boolean(activeEvent)}
+        onAddEvent={() => handleOpenAddEvent(selectedDateKey)}
+        onAddReminder={handleQuickAddReminderFocus}
+      />
 
       <EventDetailModal
         event={activeEvent}

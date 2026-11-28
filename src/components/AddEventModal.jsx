@@ -93,16 +93,19 @@ export function AddEventModal({ isOpen, initialDate, editingEvent, onClose, onSa
       role="dialog"
       aria-modal="true"
       aria-labelledby="event-modal-heading"
-      className="fixed inset-0 z-40 flex items-end justify-center bg-charcoal-900/35 backdrop-blur-[2px] animate-fade-in sm:items-center sm:p-4"
+      className="fixed inset-0 z-40 flex items-end justify-center bg-charcoal-900/40 backdrop-blur-[2px] animate-fade-in sm:items-center sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget && !saving) onClose();
       }}
     >
-      <div className="pb-safe animate-slide-up max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-sheet border border-cream-300 bg-white p-6 shadow-soft dark:border-charcoal-700 dark:bg-charcoal-800 dark:shadow-card-dark sm:rounded-sheet sm:pb-6">
+      <div className="pb-safe animate-slide-up max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-sheet border border-cream-300 bg-cream-50 px-5 pt-3 shadow-soft dark:border-charcoal-750 dark:bg-charcoal-800 dark:shadow-card-dark sm:rounded-sheet sm:p-6">
+        {/* Mobile sheet grab handle */}
+        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-cream-300 dark:bg-charcoal-750 sm:hidden" />
+
         <div className="flex items-center justify-between gap-4">
           <h3
             id="event-modal-heading"
-            className="text-lg font-semibold tracking-tight text-charcoal-700 dark:text-charcoal-50"
+            className="text-[20px] font-semibold tracking-[-0.015em] text-charcoal-700 dark:text-charcoal-50"
           >
             {isEditing ? 'Edit Event' : 'Add Family Event'}
           </h3>
@@ -111,29 +114,29 @@ export function AddEventModal({ isOpen, initialDate, editingEvent, onClose, onSa
             disabled={saving}
             onClick={onClose}
             aria-label="Close form"
-            className="focus-ring -mr-1 inline-flex h-9 w-9 items-center justify-center rounded-full text-charcoal-400 transition-colors hover:bg-cream-200 hover:text-charcoal-700 dark:hover:bg-charcoal-700 dark:hover:text-charcoal-50"
+            className="focus-ring -mr-1 inline-flex h-11 w-11 items-center justify-center rounded-full text-charcoal-400 transition-colors hover:bg-cream-200 hover:text-charcoal-700 dark:text-charcoal-200 dark:hover:bg-charcoal-750 dark:hover:text-charcoal-50"
           >
-            <X className="h-[18px] w-[18px]" />
+            <X className="h-5 w-5" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="mt-4 space-y-4">
           {validationError && (
             <div
               role="alert"
-              className="rounded-xl border border-terracotta-200 bg-terracotta-50 px-3.5 py-2.5 text-xs font-medium text-terracotta-600 dark:border-terracotta-400/30 dark:bg-terracotta-400/15 dark:text-terracotta-200"
+              className="rounded-xl border border-terracotta-200 bg-terracotta-50 px-3.5 py-2.5 text-[13.5px] font-medium text-terracotta-600 dark:border-terracotta-300/35 dark:bg-terracotta-300/15 dark:text-terracotta-200"
             >
               {validationError}
             </div>
           )}
 
-          {/* Title */}
+          {/* Title — 16px on mobile prevents iOS Safari zoom */}
           <div>
             <label
               htmlFor="event-title"
-              className="block text-xs font-medium text-charcoal-500 dark:text-charcoal-200"
+              className="block text-[13.5px] font-medium text-charcoal-500 dark:text-charcoal-200"
             >
-              Event title <span className="text-terracotta-500">*</span>
+              Event title <span className="text-terracotta-400">*</span>
             </label>
             <input
               ref={titleInputRef}
@@ -144,7 +147,7 @@ export function AddEventModal({ isOpen, initialDate, editingEvent, onClose, onSa
               placeholder="e.g. School parents evening, Family dinner"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className="focus-ring mt-1.5 w-full rounded-xl border border-cream-300 bg-cream-50/70 px-3.5 py-2.5 text-sm text-charcoal-700 placeholder:text-charcoal-400 transition-colors focus:border-sage-400 focus:bg-white dark:border-charcoal-700 dark:bg-charcoal-850 dark:text-charcoal-50 dark:focus:border-sage-400"
+              className="focus-ring mt-1.5 min-h-[48px] w-full rounded-xl border border-cream-300 bg-cream-200/45 px-3.5 py-2.5 text-[16px] text-charcoal-700 placeholder:text-charcoal-400 transition-colors focus:border-sage-400 focus:bg-cream-50 dark:border-charcoal-750 dark:bg-charcoal-850 dark:text-charcoal-50 dark:placeholder:text-charcoal-200/60 dark:focus:border-sage-350 sm:text-[15px]"
             />
           </div>
 
@@ -153,9 +156,9 @@ export function AddEventModal({ isOpen, initialDate, editingEvent, onClose, onSa
             <div>
               <label
                 htmlFor="event-date"
-                className="block text-xs font-medium text-charcoal-500 dark:text-charcoal-200"
+                className="block text-[13.5px] font-medium text-charcoal-500 dark:text-charcoal-200"
               >
-                Date <span className="text-terracotta-500">*</span>
+                Date <span className="text-terracotta-400">*</span>
               </label>
               <input
                 id="event-date"
@@ -163,31 +166,31 @@ export function AddEventModal({ isOpen, initialDate, editingEvent, onClose, onSa
                 required
                 value={eventDate}
                 onChange={(e) => setEventDate(e.target.value)}
-                className="focus-ring mt-1.5 w-full rounded-xl border border-cream-300 bg-cream-50/70 px-3.5 py-2.5 text-sm text-charcoal-700 transition-colors focus:border-sage-400 focus:bg-white dark:border-charcoal-700 dark:bg-charcoal-850 dark:text-charcoal-50 dark:focus:border-sage-400"
+                className="focus-ring mt-1.5 min-h-[48px] w-full rounded-xl border border-cream-300 bg-cream-200/45 px-3.5 py-2.5 text-[16px] text-charcoal-700 transition-colors focus:border-sage-400 focus:bg-cream-50 dark:border-charcoal-750 dark:bg-charcoal-850 dark:text-charcoal-50 dark:focus:border-sage-350 sm:text-[15px]"
               />
             </div>
 
             <div>
               <label
                 htmlFor="event-time"
-                className="block text-xs font-medium text-charcoal-500 dark:text-charcoal-200"
+                className="block text-[13.5px] font-medium text-charcoal-500 dark:text-charcoal-200"
               >
-                Time <span className="text-charcoal-400">(optional)</span>
+                Time <span className="text-charcoal-400 dark:text-charcoal-200/70">(optional)</span>
               </label>
               <input
                 id="event-time"
                 type="time"
                 value={eventTime}
                 onChange={(e) => setEventTime(e.target.value)}
-                className="focus-ring mt-1.5 w-full rounded-xl border border-cream-300 bg-cream-50/70 px-3.5 py-2.5 text-sm text-charcoal-700 transition-colors focus:border-sage-400 focus:bg-white dark:border-charcoal-700 dark:bg-charcoal-850 dark:text-charcoal-50 dark:focus:border-sage-400"
+                className="focus-ring mt-1.5 min-h-[48px] w-full rounded-xl border border-cream-300 bg-cream-200/45 px-3.5 py-2.5 text-[16px] text-charcoal-700 transition-colors focus:border-sage-400 focus:bg-cream-50 dark:border-charcoal-750 dark:bg-charcoal-850 dark:text-charcoal-50 dark:focus:border-sage-350 sm:text-[15px]"
               />
             </div>
           </div>
 
           {/* Optional Category */}
           <div>
-            <span className="block text-xs font-medium text-charcoal-500 dark:text-charcoal-200">
-              Category <span className="text-charcoal-400">(optional)</span>
+            <span className="block text-[13.5px] font-medium text-charcoal-500 dark:text-charcoal-200">
+              Category <span className="text-charcoal-400 dark:text-charcoal-200/70">(optional)</span>
             </span>
             <div className="mt-2 flex flex-wrap gap-2">
               {CATEGORIES.map((cat) => {
@@ -198,14 +201,16 @@ export function AddEventModal({ isOpen, initialDate, editingEvent, onClose, onSa
                     type="button"
                     onClick={() => setCategory(active ? '' : cat.id)}
                     aria-pressed={active}
-                    className={`focus-ring inline-flex min-h-[36px] items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-all ${
+                    className={`focus-ring inline-flex min-h-[42px] items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[13.5px] font-medium transition-all active:scale-95 ${
                       active
                         ? cat.chipActive
-                        : 'border-cream-300 bg-cream-50/80 text-charcoal-700 hover:border-sage-300 dark:border-charcoal-700 dark:bg-charcoal-850 dark:text-charcoal-200'
+                        : 'border-cream-300 bg-cream-200/50 text-charcoal-700 hover:border-sage-300 dark:border-charcoal-750 dark:bg-charcoal-850 dark:text-charcoal-200'
                     }`}
                   >
                     <span
-                      className={`h-2 w-2 rounded-full ${active ? 'bg-white' : cat.dot}`}
+                      className={`h-2 w-2 rounded-full ${
+                        active ? 'bg-white dark:bg-charcoal-900' : cat.dot
+                      }`}
                     />
                     <span>{cat.label}</span>
                   </button>
@@ -218,9 +223,9 @@ export function AddEventModal({ isOpen, initialDate, editingEvent, onClose, onSa
           <div>
             <label
               htmlFor="event-notes"
-              className="block text-xs font-medium text-charcoal-500 dark:text-charcoal-200"
+              className="block text-[13.5px] font-medium text-charcoal-500 dark:text-charcoal-200"
             >
-              Notes <span className="text-charcoal-400">(optional)</span>
+              Notes <span className="text-charcoal-400 dark:text-charcoal-200/70">(optional)</span>
             </label>
             <textarea
               id="event-notes"
@@ -229,7 +234,7 @@ export function AddEventModal({ isOpen, initialDate, editingEvent, onClose, onSa
               placeholder="Location, what to bring, or helpful details..."
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              className="focus-ring mt-1.5 w-full resize-none rounded-xl border border-cream-300 bg-cream-50/70 px-3.5 py-2.5 text-sm text-charcoal-700 placeholder:text-charcoal-400 transition-colors focus:border-sage-400 focus:bg-white dark:border-charcoal-700 dark:bg-charcoal-850 dark:text-charcoal-50 dark:focus:border-sage-400"
+              className="focus-ring mt-1.5 w-full resize-none rounded-xl border border-cream-300 bg-cream-200/45 px-3.5 py-2.5 text-[16px] text-charcoal-700 placeholder:text-charcoal-400 transition-colors focus:border-sage-400 focus:bg-cream-50 dark:border-charcoal-750 dark:bg-charcoal-850 dark:text-charcoal-50 dark:placeholder:text-charcoal-200/60 dark:focus:border-sage-350 sm:text-[15px]"
             />
           </div>
 
@@ -239,14 +244,14 @@ export function AddEventModal({ isOpen, initialDate, editingEvent, onClose, onSa
               type="button"
               disabled={saving}
               onClick={onClose}
-              className="focus-ring min-h-[44px] rounded-full border border-cream-300 px-4 py-2 text-sm font-medium text-charcoal-500 transition-colors hover:bg-cream-100 hover:text-charcoal-700 dark:border-charcoal-700 dark:text-charcoal-200 dark:hover:bg-charcoal-700"
+              className="focus-ring min-h-[48px] rounded-full border border-cream-300 px-5 py-2.5 text-[15px] font-medium text-charcoal-500 transition-colors hover:bg-cream-200 hover:text-charcoal-700 dark:border-charcoal-750 dark:text-charcoal-200 dark:hover:bg-charcoal-750"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="focus-ring min-h-[44px] rounded-full bg-sage-400 px-6 py-2 text-sm font-medium text-white shadow-sm transition-all hover:bg-sage-500 active:scale-[0.98] disabled:opacity-60 dark:bg-sage-500 dark:hover:bg-sage-400"
+              className="focus-ring min-h-[48px] rounded-full bg-sage-400 px-6 py-2.5 text-[15px] font-medium text-white shadow-sm transition-all hover:bg-sage-500 active:scale-[0.98] disabled:opacity-60 dark:bg-sage-350 dark:text-charcoal-900 dark:hover:bg-sage-300"
             >
               {saving ? 'Saving…' : isEditing ? 'Save changes' : 'Add Event'}
             </button>

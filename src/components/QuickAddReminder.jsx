@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Calendar, Pin, Plus, SlidersHorizontal, X } from 'lucide-react';
 import { CATEGORIES } from '../lib/categories';
 
-export function QuickAddReminder({ onAdd }) {
+export function QuickAddReminder({ onAdd, inputRef }) {
   const [title, setTitle] = useState('');
   const [showOptions, setShowOptions] = useState(false);
   const [dueDate, setDueDate] = useState('');
@@ -37,11 +37,13 @@ export function QuickAddReminder({ onAdd }) {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-2.5">
-      <div className="flex items-center gap-2 rounded-2xl border border-cream-300 bg-cream-50/90 p-1.5 pl-4 transition-all duration-200 focus-within:border-sage-400 focus-within:bg-white focus-within:shadow-sm dark:border-charcoal-700/80 dark:bg-charcoal-850/90 dark:focus-within:border-sage-400 dark:focus-within:bg-charcoal-850">
+      {/* 52px tall quick-add bar with 16px input text (prevents iOS zoom) */}
+      <div className="flex min-h-[52px] items-center gap-1.5 rounded-2xl border border-cream-300 bg-cream-200/55 p-1.5 pl-4 transition-all duration-200 focus-within:border-sage-400 focus-within:bg-cream-50 focus-within:shadow-sm dark:border-charcoal-750 dark:bg-charcoal-850 dark:focus-within:border-sage-350">
         <label htmlFor="quick-add-reminder" className="sr-only">
           Add a reminder
         </label>
         <input
+          ref={inputRef}
           id="quick-add-reminder"
           type="text"
           maxLength={180}
@@ -49,7 +51,7 @@ export function QuickAddReminder({ onAdd }) {
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           disabled={submitting}
-          className="min-w-0 flex-1 bg-transparent py-2 text-sm text-charcoal-700 placeholder:text-charcoal-400 focus:outline-none dark:text-charcoal-50"
+          className="min-w-0 flex-1 bg-transparent py-2 text-[16px] text-charcoal-700 placeholder:text-charcoal-400 focus:outline-none dark:text-charcoal-50 dark:placeholder:text-charcoal-200/65 sm:text-[15px]"
         />
 
         <button
@@ -58,15 +60,15 @@ export function QuickAddReminder({ onAdd }) {
           aria-expanded={showOptions}
           aria-label="Optional reminder details"
           title="Add due date, category, or pin"
-          className={`focus-ring relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors ${
+          className={`focus-ring relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-colors active:scale-95 ${
             showOptions || hasExtras
-              ? 'bg-sage-100 text-sage-600 dark:bg-sage-500/20 dark:text-sage-300'
-              : 'text-charcoal-400 hover:bg-cream-200/80 hover:text-charcoal-700 dark:hover:bg-charcoal-700 dark:hover:text-charcoal-50'
+              ? 'bg-sage-100 text-sage-600 dark:bg-sage-350/20 dark:text-sage-200'
+              : 'text-charcoal-400 hover:bg-cream-200 hover:text-charcoal-700 dark:text-charcoal-200 dark:hover:bg-charcoal-750 dark:hover:text-charcoal-50'
           }`}
         >
-          <SlidersHorizontal className="h-4 w-4" />
+          <SlidersHorizontal className="h-[18px] w-[18px]" />
           {hasExtras && (
-            <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-sage-500 dark:bg-sage-300" />
+            <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-sage-500 dark:bg-sage-350" />
           )}
         </button>
 
@@ -74,18 +76,18 @@ export function QuickAddReminder({ onAdd }) {
           type="submit"
           disabled={!title.trim() || submitting}
           aria-label="Add reminder"
-          className="focus-ring inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sage-400 text-white shadow-sm transition-all duration-150 hover:bg-sage-500 active:scale-95 disabled:opacity-45 dark:bg-sage-500 dark:hover:bg-sage-400"
+          className="focus-ring inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sage-400 text-white shadow-sm transition-all duration-150 hover:bg-sage-500 active:scale-95 disabled:opacity-45 dark:bg-sage-350 dark:text-charcoal-900 dark:hover:bg-sage-300"
         >
-          <Plus className="h-[18px] w-[18px]" strokeWidth={2.4} />
+          <Plus className="h-5 w-5" strokeWidth={2.5} />
         </button>
       </div>
 
       {/* Optional compact details drawer (due date, category, pin) */}
       {showOptions && (
-        <div className="animate-fade-in space-y-3 rounded-2xl border border-cream-300/90 bg-cream-50/80 p-3.5 dark:border-charcoal-700/70 dark:bg-charcoal-850/70">
+        <div className="animate-fade-in space-y-3 rounded-2xl border border-cream-300 bg-cream-200/45 p-3.5 dark:border-charcoal-750 dark:bg-charcoal-850/90">
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex items-center gap-1.5 rounded-xl border border-cream-300 bg-white px-2.5 py-1.5 dark:border-charcoal-700 dark:bg-charcoal-800">
-              <Calendar className="h-3.5 w-3.5 text-charcoal-400" />
+            <div className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-cream-300 bg-cream-50 px-3 py-1.5 dark:border-charcoal-750 dark:bg-charcoal-800">
+              <Calendar className="h-4 w-4 text-charcoal-400 dark:text-charcoal-200" />
               <label htmlFor="reminder-due-date" className="sr-only">
                 Due date
               </label>
@@ -94,16 +96,16 @@ export function QuickAddReminder({ onAdd }) {
                 type="date"
                 value={dueDate}
                 onChange={(e) => setDueDate(e.target.value)}
-                className="bg-transparent text-xs text-charcoal-700 focus:outline-none dark:text-charcoal-50"
+                className="bg-transparent text-[16px] text-charcoal-700 focus:outline-none dark:text-charcoal-50 sm:text-xs"
               />
               {dueDate && (
                 <button
                   type="button"
                   onClick={() => setDueDate('')}
                   aria-label="Clear due date"
-                  className="text-charcoal-400 hover:text-charcoal-700 dark:hover:text-charcoal-50"
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-full text-charcoal-400 hover:bg-cream-200 hover:text-charcoal-700 dark:hover:bg-charcoal-750 dark:hover:text-charcoal-50"
                 >
-                  <X className="h-3 w-3" />
+                  <X className="h-3.5 w-3.5" />
                 </button>
               )}
             </div>
@@ -112,10 +114,10 @@ export function QuickAddReminder({ onAdd }) {
               type="button"
               onClick={() => setIsPinned((prev) => !prev)}
               aria-pressed={isPinned}
-              className={`focus-ring inline-flex min-h-[34px] items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors ${
+              className={`focus-ring inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border px-3.5 py-1.5 text-[13px] font-medium transition-colors active:scale-95 ${
                 isPinned
-                  ? 'border-terracotta-200 bg-terracotta-100/90 text-terracotta-600 dark:border-terracotta-400/35 dark:bg-terracotta-400/20 dark:text-terracotta-200'
-                  : 'border-cream-300 bg-white text-charcoal-500 hover:border-sage-300 dark:border-charcoal-700 dark:bg-charcoal-800 dark:text-charcoal-200'
+                  ? 'border-terracotta-200 bg-terracotta-100/90 text-terracotta-600 dark:border-terracotta-300/40 dark:bg-terracotta-300/20 dark:text-terracotta-200'
+                  : 'border-cream-300 bg-cream-50 text-charcoal-500 hover:border-sage-300 dark:border-charcoal-750 dark:bg-charcoal-800 dark:text-charcoal-200'
               }`}
             >
               <Pin className="h-3.5 w-3.5" />
@@ -123,7 +125,7 @@ export function QuickAddReminder({ onAdd }) {
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
             {CATEGORIES.map((cat) => {
               const active = category === cat.id;
               return (
@@ -132,14 +134,16 @@ export function QuickAddReminder({ onAdd }) {
                   type="button"
                   onClick={() => setCategory(active ? '' : cat.id)}
                   aria-pressed={active}
-                  className={`focus-ring inline-flex min-h-[32px] items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-all ${
+                  className={`focus-ring inline-flex min-h-[38px] items-center gap-1.5 rounded-full border px-3.5 py-1 text-[13px] font-medium transition-all active:scale-95 ${
                     active
                       ? cat.chipActive
-                      : 'border-cream-300 bg-white text-charcoal-600 hover:border-sage-300 dark:border-charcoal-700 dark:bg-charcoal-800 dark:text-charcoal-200'
+                      : 'border-cream-300 bg-cream-50 text-charcoal-600 hover:border-sage-300 dark:border-charcoal-750 dark:bg-charcoal-800 dark:text-charcoal-200'
                   }`}
                 >
                   <span
-                    className={`h-1.5 w-1.5 rounded-full ${active ? 'bg-white' : cat.dot}`}
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      active ? 'bg-white dark:bg-charcoal-900' : cat.dot
+                    }`}
                   />
                   <span>{cat.label}</span>
                 </button>

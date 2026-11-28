@@ -13,6 +13,11 @@ import {
 } from '../lib/dates';
 import { EventCard } from './EventCard';
 
+function getDefaultCalendarView() {
+  if (typeof window === 'undefined') return 'month';
+  return window.matchMedia('(min-width: 768px)').matches ? 'month' : 'week';
+}
+
 export function Calendar({
   events,
   selectedDateKey,
@@ -22,8 +27,10 @@ export function Calendar({
   loading,
 }) {
   const todayKey = getTodayKey();
-  const [viewMode, setViewMode] = useState('month'); // 'month' | 'week'
+  const [viewMode, setViewMode] = useState(getDefaultCalendarView); // mobile: 'week', desktop: 'month'
   const [cursorDate, setCursorDate] = useState(() => parseDateKey(selectedDateKey));
+
+  const weekdayLabels = getWeekdayLabels();
 
   // Keep the visible calendar period aligned if selectedDateKey jumps (e.g. after adding an event)
   useEffect(() => {
@@ -46,9 +53,6 @@ export function Calendar({
     });
   }, [selectedDateKey, viewMode]);
 
-  const weekdayLabels = getWeekdayLabels();
-
-  // Map dateKey -> array of events for fast rendering
   const eventsByDate = useMemo(() => {
     const map = new Map();
     for (const evt of events) {
@@ -73,7 +77,7 @@ export function Calendar({
   const handleNavigate = (direction) => {
     setCursorDate((prev) => {
       if (viewMode === 'week') {
-        const next = new Date(
+        return new Date(
           prev.getFullYear(),
           prev.getMonth(),
           prev.getDate() + direction * 7,
@@ -81,7 +85,6 @@ export function Calendar({
           0,
           0
         );
-        return next;
       }
       return new Date(prev.getFullYear(), prev.getMonth() + direction, 1, 12, 0, 0);
     });
@@ -122,15 +125,15 @@ export function Calendar({
   return (
     <section
       aria-label="Important Events"
-      className="rounded-card border border-cream-300/90 bg-white p-5 shadow-card transition-colors duration-200 dark:border-charcoal-700/60 dark:bg-charcoal-800 dark:shadow-card-dark sm:p-6"
+      className="rounded-card border border-cream-300 bg-cream-50 p-4 shadow-card transition-colors duration-200 dark:border-charcoal-750 dark:bg-charcoal-800 dark:shadow-card-dark sm:p-6"
     >
       {/* Card Header */}
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-semibold tracking-tight text-charcoal-700 dark:text-charcoal-50 sm:text-xl">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-[20px] font-semibold tracking-[-0.015em] text-charcoal-700 dark:text-charcoal-50 sm:text-[21px]">
             Important Events
           </h2>
-          <p className="mt-0.5 text-sm text-charcoal-500 dark:text-charcoal-200">
+          <p className="mt-0.5 text-[13.5px] text-charcoal-400 dark:text-charcoal-200 sm:text-sm">
             Our shared family calendar.
           </p>
         </div>
@@ -138,26 +141,26 @@ export function Calendar({
         <button
           type="button"
           onClick={() => onAddEvent(selectedDateKey)}
-          className="focus-ring inline-flex min-h-[42px] shrink-0 items-center gap-1.5 rounded-full bg-sage-400 px-4 py-2 text-sm font-medium text-white shadow-sm transition-all duration-200 hover:bg-sage-500 active:scale-[0.97] dark:bg-sage-500 dark:hover:bg-sage-400"
+          className="focus-ring inline-flex min-h-[48px] shrink-0 items-center gap-1.5 rounded-full bg-sage-400 px-4 py-2.5 text-[14.5px] font-medium text-white shadow-sm transition-all duration-150 hover:bg-sage-500 active:scale-[0.97] dark:bg-sage-350 dark:text-charcoal-900 dark:hover:bg-sage-300 sm:min-h-[44px] sm:px-4 sm:text-sm"
         >
-          <Plus className="h-4 w-4" strokeWidth={2.4} />
+          <Plus className="h-4 w-4" strokeWidth={2.5} />
           <span>Add Event</span>
         </button>
       </div>
 
-      {/* Calendar Navigation & View Toggle */}
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex items-center gap-1.5">
+      {/* Calendar Navigation & Compact View Toggle */}
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-0.5">
           <button
             type="button"
             onClick={() => handleNavigate(-1)}
             aria-label={viewMode === 'week' ? 'Previous week' : 'Previous month'}
-            className="focus-ring inline-flex h-9 w-9 items-center justify-center rounded-full text-charcoal-500 transition-colors hover:bg-cream-200 hover:text-charcoal-700 active:scale-95 dark:text-charcoal-200 dark:hover:bg-charcoal-700 dark:hover:text-charcoal-50"
+            className="focus-ring -ml-2 inline-flex h-11 w-11 items-center justify-center rounded-full text-charcoal-500 transition-colors hover:bg-cream-200 hover:text-charcoal-700 active:scale-95 dark:text-charcoal-200 dark:hover:bg-charcoal-750 dark:hover:text-charcoal-50"
           >
-            <ChevronLeft className="h-[18px] w-[18px]" />
+            <ChevronLeft className="h-5 w-5" />
           </button>
 
-          <h3 className="min-w-[138px] text-center text-[15px] font-semibold text-charcoal-700 dark:text-charcoal-50">
+          <h3 className="min-w-[126px] text-center text-[15px] font-semibold text-charcoal-700 dark:text-charcoal-50 sm:min-w-[140px]">
             {periodLabel}
           </h3>
 
@@ -165,9 +168,9 @@ export function Calendar({
             type="button"
             onClick={() => handleNavigate(1)}
             aria-label={viewMode === 'week' ? 'Next week' : 'Next month'}
-            className="focus-ring inline-flex h-9 w-9 items-center justify-center rounded-full text-charcoal-500 transition-colors hover:bg-cream-200 hover:text-charcoal-700 active:scale-95 dark:text-charcoal-200 dark:hover:bg-charcoal-700 dark:hover:text-charcoal-50"
+            className="focus-ring inline-flex h-11 w-11 items-center justify-center rounded-full text-charcoal-500 transition-colors hover:bg-cream-200 hover:text-charcoal-700 active:scale-95 dark:text-charcoal-200 dark:hover:bg-charcoal-750 dark:hover:text-charcoal-50"
           >
-            <ChevronRight className="h-[18px] w-[18px]" />
+            <ChevronRight className="h-5 w-5" />
           </button>
         </div>
 
@@ -176,7 +179,7 @@ export function Calendar({
             <button
               type="button"
               onClick={handleJumpToday}
-              className="focus-ring rounded-full border border-cream-300 bg-cream-50 px-3 py-1.5 text-xs font-medium text-charcoal-500 transition-colors hover:border-sage-300 hover:text-sage-600 dark:border-charcoal-700 dark:bg-charcoal-850 dark:text-charcoal-200 dark:hover:border-sage-500/40 dark:hover:text-sage-300"
+              className="focus-ring inline-flex min-h-[38px] items-center rounded-full border border-cream-300 bg-cream-200/70 px-3 text-xs font-medium text-charcoal-600 transition-colors hover:border-sage-300 hover:text-sage-600 active:scale-95 dark:border-charcoal-750 dark:bg-charcoal-850 dark:text-charcoal-200 dark:hover:border-sage-350/50 dark:hover:text-sage-200"
             >
               Today
             </button>
@@ -185,59 +188,58 @@ export function Calendar({
           <div
             role="group"
             aria-label="Calendar view mode"
-            className="inline-flex rounded-full border border-cream-300 bg-cream-100 p-0.5 dark:border-charcoal-700 dark:bg-charcoal-850"
+            className="inline-flex rounded-full border border-cream-300 bg-cream-200/80 p-0.5 dark:border-charcoal-750 dark:bg-charcoal-850"
           >
-            <button
-              type="button"
-              onClick={() => handleSwitchView('month')}
-              aria-pressed={viewMode === 'month'}
-              className={`focus-ring rounded-full px-3 py-1 text-xs font-medium transition-all ${
-                viewMode === 'month'
-                  ? 'bg-white text-charcoal-700 shadow-sm dark:bg-charcoal-700 dark:text-charcoal-50'
-                  : 'text-charcoal-500 hover:text-charcoal-700 dark:text-charcoal-200 dark:hover:text-charcoal-50'
-              }`}
-            >
-              Month
-            </button>
             <button
               type="button"
               onClick={() => handleSwitchView('week')}
               aria-pressed={viewMode === 'week'}
-              className={`focus-ring rounded-full px-3 py-1 text-xs font-medium transition-all ${
+              className={`focus-ring min-h-[34px] rounded-full px-3 text-xs font-medium transition-all ${
                 viewMode === 'week'
-                  ? 'bg-white text-charcoal-700 shadow-sm dark:bg-charcoal-700 dark:text-charcoal-50'
+                  ? 'bg-cream-50 text-charcoal-700 shadow-sm dark:bg-charcoal-750 dark:text-charcoal-50'
                   : 'text-charcoal-500 hover:text-charcoal-700 dark:text-charcoal-200 dark:hover:text-charcoal-50'
               }`}
             >
               Week
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSwitchView('month')}
+              aria-pressed={viewMode === 'month'}
+              className={`focus-ring min-h-[34px] rounded-full px-3 text-xs font-medium transition-all ${
+                viewMode === 'month'
+                  ? 'bg-cream-50 text-charcoal-700 shadow-sm dark:bg-charcoal-750 dark:text-charcoal-50'
+                  : 'text-charcoal-500 hover:text-charcoal-700 dark:text-charcoal-200 dark:hover:text-charcoal-50'
+              }`}
+            >
+              Month
             </button>
           </div>
         </div>
       </div>
 
       {/* Weekday Labels */}
-      <div className="mt-4 grid grid-cols-7 gap-1 text-center">
+      <div className="mt-3 grid grid-cols-7 gap-1 text-center">
         {weekdayLabels.map((label) => (
           <div
             key={label}
-            className="py-1.5 text-[11px] font-medium uppercase tracking-wider text-charcoal-400"
+            className="py-1 text-[11px] font-medium uppercase tracking-wider text-charcoal-400 dark:text-charcoal-200/80"
           >
             {label}
           </div>
         ))}
       </div>
 
-      {/* Calendar Grid */}
-      <div className="mt-1 grid grid-cols-7 gap-1">
+      {/* Calendar Grid — comfortable 46px+ tap areas */}
+      <div className="mt-0.5 grid grid-cols-7 gap-1">
         {calendarDays.map((day) => {
           const isToday = day.dateKey === todayKey;
           const isSelected = day.dateKey === selectedDateKey;
           const dayEvents = eventsByDate.get(day.dateKey) || [];
 
-          // Collect up to 3 dots reflecting event categories
           const dots = dayEvents.slice(0, 3).map((evt) => {
             const cat = getCategory(evt.category);
-            return cat ? cat.dot : 'bg-sage-400';
+            return cat ? cat.dot : 'bg-sage-400 dark:bg-sage-350';
           });
 
           return (
@@ -251,24 +253,26 @@ export function Calendar({
                   : ''
               }`}
               aria-pressed={isSelected}
-              className={`focus-ring relative flex min-h-[46px] flex-col items-center justify-center rounded-2xl transition-all duration-150 active:scale-95 sm:min-h-[52px] ${
+              className={`focus-ring relative flex min-h-[46px] flex-col items-center justify-center rounded-2xl transition-all duration-150 active:scale-95 sm:min-h-[50px] ${
                 isSelected
-                  ? 'bg-sage-400 text-white shadow-sm dark:bg-sage-500'
+                  ? 'bg-sage-400 font-semibold text-white shadow-sm dark:bg-sage-350 dark:text-charcoal-900'
                   : isToday
-                  ? 'bg-sage-100/90 font-semibold text-sage-600 ring-1 ring-inset ring-sage-300/80 hover:bg-sage-100 dark:bg-sage-500/20 dark:text-sage-200 dark:ring-sage-500/40'
+                  ? 'bg-sage-100/95 font-semibold text-sage-600 ring-1 ring-inset ring-sage-300 hover:bg-sage-100 dark:bg-sage-350/20 dark:text-sage-200 dark:ring-sage-350/50'
                   : day.isCurrentMonth
-                  ? 'text-charcoal-700 hover:bg-cream-200/80 dark:text-charcoal-50 dark:hover:bg-charcoal-700/60'
-                  : 'text-charcoal-400/50 hover:bg-cream-200/40 dark:text-charcoal-400/40 dark:hover:bg-charcoal-700/30'
+                  ? 'font-medium text-charcoal-700 hover:bg-cream-200/90 dark:text-charcoal-50 dark:hover:bg-charcoal-750/60'
+                  : 'text-charcoal-400/55 hover:bg-cream-200/50 dark:text-charcoal-200/35 dark:hover:bg-charcoal-750/30'
               }`}
             >
-              <span className="text-sm leading-none">{day.dayNumber}</span>
+              <span className="text-[15px] leading-none">{day.dayNumber}</span>
 
               <span className="mt-1.5 flex h-1.5 items-center gap-1" aria-hidden="true">
                 {dots.map((dotClass, idx) => (
                   <span
                     key={`${day.dateKey}-dot-${idx}`}
                     className={`h-1.5 w-1.5 rounded-full ${
-                      isSelected ? 'bg-white/90' : dotClass
+                      isSelected
+                        ? 'bg-white/90 dark:bg-charcoal-900/80'
+                        : dotClass
                     }`}
                   />
                 ))}
@@ -278,45 +282,48 @@ export function Calendar({
         })}
       </div>
 
-      {/* Selected Day Events List */}
-      <div className="mt-6 border-t border-cream-300/80 pt-5 dark:border-charcoal-700/60">
+      {/* Prominent Selected-Day Agenda */}
+      <div className="mt-5 border-t border-cream-300/90 pt-4 dark:border-charcoal-750 sm:mt-6 sm:pt-5">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-[15px] font-semibold text-charcoal-700 dark:text-charcoal-50">
+          <h3 className="text-[17px] font-semibold tracking-[-0.01em] text-charcoal-700 dark:text-charcoal-50">
             {formatFriendlyDate(selectedDateKey)}
           </h3>
           {selectedDayEvents.length > 0 && (
-            <span className="rounded-full bg-cream-200/80 px-2.5 py-0.5 text-xs font-medium text-charcoal-500 dark:bg-charcoal-700/70 dark:text-charcoal-200">
+            <span className="rounded-full bg-cream-200 px-2.5 py-0.5 text-xs font-medium text-charcoal-500 dark:bg-charcoal-750 dark:text-charcoal-200">
               {selectedDayEvents.length}{' '}
               {selectedDayEvents.length === 1 ? 'event' : 'events'}
             </span>
           )}
         </div>
 
-        <div className="mt-3.5 space-y-2.5">
+        <div className="mt-3 space-y-2.5">
           {loading ? (
             <div className="space-y-2.5">
-              <div className="h-16 animate-pulse rounded-2xl bg-cream-200/70 dark:bg-charcoal-700/40" />
-              <div className="h-16 animate-pulse rounded-2xl bg-cream-200/50 dark:bg-charcoal-700/30" />
+              <div className="h-[68px] animate-pulse rounded-2xl bg-cream-200/80 dark:bg-charcoal-750/50" />
+              <div className="h-[68px] animate-pulse rounded-2xl bg-cream-200/50 dark:bg-charcoal-750/35" />
             </div>
           ) : selectedDayEvents.length > 0 ? (
             selectedDayEvents.map((event) => (
               <EventCard key={event.id} event={event} onSelect={onSelectEvent} />
             ))
           ) : (
-            <div className="rounded-2xl border border-dashed border-cream-300 bg-cream-50/70 px-5 py-7 text-center dark:border-charcoal-700/70 dark:bg-charcoal-850/50">
-              <CalendarDays className="mx-auto h-6 w-6 text-sage-400/80" strokeWidth={1.7} />
-              <p className="mt-2.5 text-sm font-medium text-charcoal-700 dark:text-charcoal-50">
+            <div className="rounded-2xl border border-dashed border-cream-300 bg-cream-200/45 px-4 py-5 text-center dark:border-charcoal-750 dark:bg-charcoal-850/60 sm:py-6">
+              <CalendarDays
+                className="mx-auto h-5 w-5 text-sage-400 dark:text-sage-350"
+                strokeWidth={1.8}
+              />
+              <p className="mt-2 text-[15px] font-medium text-charcoal-700 dark:text-charcoal-50">
                 Nothing planned for this day.
               </p>
-              <p className="mt-1 text-xs text-charcoal-500 dark:text-charcoal-200">
+              <p className="mt-0.5 text-[13.5px] text-charcoal-400 dark:text-charcoal-200">
                 Enjoy a little breathing room.
               </p>
               <button
                 type="button"
                 onClick={() => onAddEvent(selectedDateKey)}
-                className="focus-ring mt-3.5 inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium text-sage-600 transition-colors hover:bg-sage-100/80 dark:text-sage-300 dark:hover:bg-sage-500/15"
+                className="focus-ring mt-3 inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-4 py-2 text-[13.5px] font-medium text-sage-600 transition-colors hover:bg-sage-100/90 active:scale-95 dark:text-sage-200 dark:hover:bg-sage-350/15"
               >
-                <Plus className="h-3.5 w-3.5" />
+                <Plus className="h-4 w-4" />
                 <span>Add something for this day</span>
               </button>
             </div>
