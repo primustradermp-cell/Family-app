@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Home, Images, KeyRound, LogOut, Pencil, User } from 'lucide-react';
+import { Bell, BellOff, Check, Home, Images, KeyRound, LogOut, Pencil, User } from 'lucide-react';
 import { formatFriendlyDate, getGreeting } from '../lib/dates';
 import { getDefaultNameFromUser } from '../lib/members';
 import { ThemeToggle } from './ThemeToggle';
@@ -46,6 +46,9 @@ export function Header({
   householdName = 'Our Family',
   onUpdateDisplayName,
   onUpdatePassword,
+  pushNotifications,
+  onTogglePush,
+  onTestPush,
   onSignOut,
 }) {
   const [now, setNow] = useState(() => new Date());
@@ -198,6 +201,48 @@ export function Header({
           </div>
         )}
       </div>
+
+      {pushNotifications && onTogglePush && (
+        <div className="mt-1.5 border-b border-cream-300/70 pb-1.5 dark:border-charcoal-750/80">
+          <button
+            type="button"
+            role="menuitem"
+            disabled={pushNotifications.busy}
+            onClick={onTogglePush}
+            className="focus-ring flex min-h-[42px] w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm font-medium text-charcoal-600 transition-colors hover:bg-cream-200/75 hover:text-charcoal-700 disabled:opacity-60 dark:text-charcoal-200 dark:hover:bg-charcoal-750/75 dark:hover:text-charcoal-50"
+          >
+            <span className="inline-flex items-center gap-2.5">
+              {pushNotifications.isSubscribed ? (
+                <Bell className="h-4 w-4 text-sage-500 dark:text-sage-350" />
+              ) : (
+                <BellOff className="h-4 w-4 text-charcoal-400 dark:text-charcoal-200/75" />
+              )}
+              <span>{pushNotifications.busy ? 'Updating…' : 'Notifications'}</span>
+            </span>
+            <span
+              className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                pushNotifications.isSubscribed
+                  ? 'bg-sage-100 text-sage-600 dark:bg-sage-350/20 dark:text-sage-200'
+                  : 'bg-cream-200 text-charcoal-500 dark:bg-charcoal-750 dark:text-charcoal-200'
+              }`}
+            >
+              {pushNotifications.isSubscribed ? 'On' : 'Off'}
+            </span>
+          </button>
+
+          {pushNotifications.isSubscribed && onTestPush && (
+            <button
+              type="button"
+              role="menuitem"
+              disabled={pushNotifications.testing}
+              onClick={onTestPush}
+              className="focus-ring mt-0.5 flex min-h-[34px] w-full items-center justify-center rounded-xl px-3 py-1 text-[12px] font-medium text-sage-600 transition-colors hover:bg-sage-50 disabled:opacity-60 dark:text-sage-200 dark:hover:bg-sage-350/15"
+            >
+              {pushNotifications.testing ? 'Sending test ping…' : 'Send test notification'}
+            </button>
+          )}
+        </div>
+      )}
 
       {onUpdatePassword && (
         <div className="mt-1.5 border-b border-cream-300/70 pb-1.5 dark:border-charcoal-750/80">

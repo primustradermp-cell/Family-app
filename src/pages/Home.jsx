@@ -14,10 +14,12 @@ import { ToastContainer } from '../components/Toast';
 import { useEvents } from '../hooks/useEvents';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { usePhotos } from '../hooks/usePhotos';
+import { usePushNotifications } from '../hooks/usePushNotifications';
 import { useReminders } from '../hooks/useReminders';
 import { useShoppingList } from '../hooks/useShoppingList';
 import { useToast } from '../hooks/useToast';
-import { getTodayKey } from '../lib/dates';
+import { formatDueDate, formatFriendlyDate, formatTime, getTodayKey } from '../lib/dates';
+import { notifyHousehold } from '../lib/pushNotifications';
 
 export function Home({
   user,
@@ -96,6 +98,8 @@ export function Home({
     deleteItem: deleteShoppingItem,
     clearCollectedNow: clearShoppingCollected,
   } = useShoppingList(household.id, user.id);
+
+  const pushNotifications = usePushNotifications(household.id, user.id);
 
   // Keep open EventDetailModal updated if the other spouse edits or deletes it live
   useEffect(() => {
@@ -187,6 +191,13 @@ export function Home({
     }
     setSelectedDateKey(values.event_date);
     showToast('Event added');
+    const timeText = formatTime(values.event_time);
+    const dateText = formatFriendlyDate(values.event_date);
+    notifyHousehold({
+      kind: 'event',
+      title: values.title,
+      detail: timeText ? `${dateText} at ${timeText}` : dateText,
+    });
     return result;
   };
 
@@ -207,7 +218,54 @@ export function Home({
       return result;
     }
     showToast('Reminder added');
+    const dueInfo = values.due_date ? formatDueDate(values.due_date) : null;
+    notifyHousehold({
+      kind: 'reminder',
+      title: values.title,
+      detail: dueInfo ? `Due ${dueInfo.label}` : '',
+    });
     return result;
+  };
+
+  const handleAddShoppingItem = async (name) => {
+    const result = await addShoppingItem(name);
+    if (!result?.error) {
+      notifyHousehold({
+        kind: 'shopping',
+        title: name.trim(),
+      });
+    }
+    return result;
+  };
+
+  const handleTogglePush = async () => {
+    if (pushNotifications.isSubscribed) {
+      const res = await pushNotifications.disableNotifications();
+      if (res?.error) {
+        showToast(res.error.message || 'Could not turn off notifications.', 'error');
+      } else {
+        showToast('Notifications turned off', 'info');
+      }
+      return res;
+    }
+
+    const res = await pushNotifications.enableNotifications();
+    if (res?.error) {
+      showToast(res.error.message || 'Could not enable notifications.', 'error');
+    } else {
+      showToast('Notifications enabled');
+    }
+    return res;
+  };
+
+  const handleTestPush = async () => {
+    const res = await pushNotifications.sendTest();
+    if (res?.error) {
+      showToast(res.error.message || 'Could not send test notification.', 'error');
+    } else {
+      showToast('Test notification sent');
+    }
+    return res;
   };
 
   const handleToggleReminderComplete = async (reminder) => {
@@ -313,6 +371,9 @@ export function Home({
             householdName={household?.name}
             onUpdateDisplayName={handleUpdateDisplayName}
             onUpdatePassword={handleUpdatePassword}
+            pushNotifications={pushNotifications}
+            onTogglePush={handleTogglePush}
+            onTestPush={handleTestPush}
             onSignOut={onSignOut}
           />
 
@@ -429,7 +490,7 @@ export function Home({
         membersById={membersById}
         currentUser={user}
         onClose={() => setIsShoppingOpen(false)}
-        onAddItem={addShoppingItem}
+        onAddItem={handleAddShoppingItem}
         onToggleCollected={toggleShoppingCollected}
         onDeleteItem={deleteShoppingItem}
         onClearCollected={clearShoppingCollected}
