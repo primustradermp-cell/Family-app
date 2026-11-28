@@ -233,15 +233,16 @@ export function Calendar({
       </div>
 
       {/* Calendar Grid — comfortable 46px+ tap areas */}
-      <div className="mt-0.5 grid grid-cols-7 gap-1">
+      <div className="mt-0.5 grid grid-cols-7 gap-1.5">
         {calendarDays.map((day) => {
           const isToday = day.dateKey === todayKey;
           const isSelected = day.dateKey === selectedDateKey;
           const dayEvents = eventsByDate.get(day.dateKey) || [];
+          const hasEvents = dayEvents.length > 0;
 
           const dots = dayEvents.slice(0, 3).map((evt) => {
             const cat = getCategory(evt.category);
-            return cat ? cat.dot : 'bg-sage-400 dark:bg-sage-350';
+            return cat ? cat.dot : 'bg-terracotta-500 dark:bg-terracotta-300';
           });
 
           return (
@@ -255,9 +256,15 @@ export function Calendar({
                   : ''
               }`}
               aria-pressed={isSelected}
-              className={`focus-ring relative flex min-h-[46px] flex-col items-center justify-center rounded-2xl transition-all duration-150 active:translate-y-0 active:scale-95 sm:min-h-[50px] ${
+              className={`focus-ring relative flex min-h-[48px] flex-col items-center justify-center rounded-2xl transition-all duration-150 active:translate-y-0 active:scale-95 sm:min-h-[52px] ${
                 isSelected
                   ? 'bg-gradient-to-b from-sage-400 to-sage-500 font-bold text-white shadow-elevated ring-2 ring-sage-200/90 -translate-y-0.5 dark:from-sage-350 dark:to-sage-400 dark:text-charcoal-900 dark:ring-sage-350/40 dark:shadow-elevated-dark'
+                  : hasEvents
+                  ? isToday
+                    ? 'bg-terracotta-100/95 font-bold text-terracotta-600 ring-2 ring-inset ring-sage-400/80 shadow-sm hover:bg-terracotta-100 dark:bg-terracotta-300/25 dark:text-terracotta-100 dark:ring-sage-350/70'
+                    : day.isCurrentMonth
+                    ? 'bg-terracotta-100/85 font-bold text-terracotta-600 ring-1 ring-inset ring-terracotta-300/85 shadow-sm hover:bg-terracotta-100 dark:bg-terracotta-300/20 dark:text-terracotta-100 dark:ring-terracotta-300/45 dark:hover:bg-terracotta-300/30'
+                    : 'bg-terracotta-50/75 font-semibold text-terracotta-500/80 ring-1 ring-inset ring-terracotta-200/70 dark:bg-terracotta-300/10 dark:text-terracotta-200/65 dark:ring-terracotta-300/25'
                   : isToday
                   ? 'bg-sage-100/95 font-semibold text-sage-600 ring-1 ring-inset ring-sage-300 shadow-sm hover:bg-sage-100 dark:bg-sage-350/20 dark:text-sage-200 dark:ring-sage-350/50'
                   : day.isCurrentMonth
@@ -265,19 +272,43 @@ export function Calendar({
                   : 'text-charcoal-400/55 hover:bg-cream-200/50 dark:text-charcoal-200/35 dark:hover:bg-charcoal-750/30'
               }`}
             >
+              {/* Small count badge in top-right when 2+ events are booked on a day */}
+              {dayEvents.length > 1 && (
+                <span
+                  aria-hidden="true"
+                  className={`absolute right-1 top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 text-[9.5px] font-bold leading-none ${
+                    isSelected
+                      ? 'bg-white/95 text-sage-600 dark:bg-charcoal-900/90 dark:text-sage-200'
+                      : 'bg-terracotta-500 text-white dark:bg-terracotta-300 dark:text-charcoal-900'
+                  }`}
+                >
+                  {dayEvents.length}
+                </span>
+              )}
+
               <span className="text-[15px] leading-none">{day.dayNumber}</span>
 
               <span className="mt-1.5 flex h-1.5 items-center gap-1" aria-hidden="true">
-                {dots.map((dotClass, idx) => (
+                {dayEvents.length === 1 ? (
                   <span
-                    key={`${day.dateKey}-dot-${idx}`}
-                    className={`h-1.5 w-1.5 rounded-full ${
+                    className={`h-1.5 w-4 rounded-full ${
                       isSelected
-                        ? 'bg-white/90 dark:bg-charcoal-900/80'
-                        : dotClass
+                        ? 'bg-white/95 dark:bg-charcoal-900/85'
+                        : dots[0]
                     }`}
                   />
-                ))}
+                ) : (
+                  dots.map((dotClass, idx) => (
+                    <span
+                      key={`${day.dateKey}-dot-${idx}`}
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        isSelected
+                          ? 'bg-white/95 dark:bg-charcoal-900/85'
+                          : dotClass
+                      }`}
+                    />
+                  ))
+                )}
               </span>
             </button>
           );
