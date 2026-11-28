@@ -155,8 +155,14 @@ for each row
 execute function public.prevent_household_id_change();
 
 -- ==========================================
--- 6. ENABLE ROW LEVEL SECURITY
+-- 6. ENABLE ROW LEVEL SECURITY & ROLE GRANTS
 -- ==========================================
+
+-- Grant minimum table privileges to authenticated users;
+-- RLS policies below restrict every query strictly to the user's shared household.
+grant usage on schema public to authenticated;
+grant select on public.households, public.household_members to authenticated;
+grant select, insert, update, delete on public.events, public.reminders to authenticated;
 
 alter table public.households
 enable row level security;
