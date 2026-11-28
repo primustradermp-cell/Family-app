@@ -4,12 +4,15 @@ import { AddEventModal } from '../components/AddEventModal';
 import { ArchivedRemindersModal } from '../components/ArchivedRemindersModal';
 import { Calendar } from '../components/Calendar';
 import { EventDetailModal } from '../components/EventDetailModal';
+import { FamilyHeroBanner } from '../components/FamilyHeroBanner';
 import { Header } from '../components/Header';
+import { ManagePhotosModal } from '../components/ManagePhotosModal';
 import { MobileQuickAction } from '../components/MobileQuickAction';
 import { ReminderBoard } from '../components/ReminderBoard';
 import { ToastContainer } from '../components/Toast';
 import { useEvents } from '../hooks/useEvents';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
+import { usePhotos } from '../hooks/usePhotos';
 import { useReminders } from '../hooks/useReminders';
 import { useToast } from '../hooks/useToast';
 import { getTodayKey } from '../lib/dates';
@@ -27,6 +30,7 @@ export function Home({
   const [selectedDateKey, setSelectedDateKey] = useState(() => getTodayKey());
   const [isEventModalOpen, setIsEventModalOpen] = useState(false);
   const [isArchivedOpen, setIsArchivedOpen] = useState(false);
+  const [isPhotosModalOpen, setIsPhotosModalOpen] = useState(false);
   const [eventModalDate, setEventModalDate] = useState(() => getTodayKey());
   const [editingEvent, setEditingEvent] = useState(null);
   const [activeEvent, setActiveEvent] = useState(null);
@@ -62,6 +66,15 @@ export function Home({
     updateReminder,
     deleteReminder,
   } = useReminders(household.id, user.id);
+
+  const {
+    photos,
+    loading: photosLoading,
+    uploading: photosUploading,
+    setupRequired: photosSetupRequired,
+    uploadPhotos,
+    deletePhoto,
+  } = usePhotos(household.id, user.id);
 
   // Keep open EventDetailModal updated if the other spouse edits or deletes it live
   useEffect(() => {
@@ -227,6 +240,30 @@ export function Home({
     return result;
   };
 
+  const handleUploadPhotos = async (files, caption) => {
+    const result = await uploadPhotos(files, caption);
+    if (result?.uploadedCount > 0) {
+      showToast(
+        result.uploadedCount === 1
+          ? 'Photo added'
+          : `${result.uploadedCount} photos added`
+      );
+    } else if (result?.error) {
+      showToast(result.error.message || 'Could not upload photo.', 'error');
+    }
+    return result;
+  };
+
+  const handleDeletePhoto = async (photo) => {
+    const result = await deletePhoto(photo);
+    if (result?.error) {
+      showToast('Could not remove photo.', 'error');
+      return result;
+    }
+    showToast('Photo removed', 'info');
+    return result;
+  };
+
   const dataError = eventsError || remindersError;
 
   return (
@@ -267,6 +304,15 @@ export function Home({
             </div>
           )}
 
+          <FamilyHeroBanner
+            photos={photos}
+            loading={photosLoading}
+            setupRequired={photosSetupRequired}
+            membersById={membersById}
+            currentUser={user}
+            onOpenManage={() => setIsPhotosModalOpen(true)}
+          />
+
           <main className="grid grid-cols-1 items-start gap-5 sm:gap-6 lg:grid-cols-12 lg:gap-7">
             <div className="lg:col-span-7">
               <Calendar
@@ -303,9 +349,26 @@ export function Home({
       </div>
 
       <MobileQuickAction
-        hidden={isEventModalOpen || Boolean(activeEvent) || isArchivedOpen}
+        hidden={
+          isEventModalOpen ||
+          Boolean(activeEvent) ||
+          isArchivedOpen ||
+          isPhotosModalOpen
+        }
         onAddEvent={() => handleOpenAddEvent(selectedDateKey)}
         onAddReminder={handleQuickAddReminderFocus}
+      />
+
+      <ManagePhotosModal
+        isOpen={isPhotosModalOpen}
+        photos={photos}
+        uploading={photosUploading}
+        setupRequired={photosSetupRequired}
+        membersById={membersById}
+        currentUser={user}
+        onClose={() => setIsPhotosModalOpen(false)}
+        onUpload={handleUploadPhotos}
+        onDelete={handleDeletePhoto}
       />
 
       <ArchivedRemindersModal
