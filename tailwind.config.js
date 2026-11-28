@@ -6,6 +6,8 @@ export default {
     extend: {
       fontFamily: {
         sans: ['"DM Sans"', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'sans-serif'],
+        brand: ['"Playfair Display"', 'Georgia', 'serif'],
+        memories: ['"Fraunces"', 'Georgia', 'serif'],
       },
       colors: {
         cream: {
@@ -63,6 +65,10 @@ export default {
         'card-dark': '0 4px 18px -4px rgba(0, 0, 0, 0.28), 0 1px 2px rgba(0, 0, 0, 0.18)',
         soft: '0 8px 28px -6px rgba(56, 59, 53, 0.14)',
         fab: '0 8px 24px -4px rgba(56, 59, 53, 0.22), 0 2px 6px rgba(56, 59, 53, 0.10)',
+        elevated:
+          '0 6px 16px -3px rgba(86, 108, 83, 0.42), 0 2px 6px -1px rgba(56, 59, 53, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.28)',
+        'elevated-dark':
+          '0 6px 16px -3px rgba(0, 0, 0, 0.45), 0 2px 6px -1px rgba(145, 168, 139, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.25)',
       },
       keyframes: {
         'fade-in': {

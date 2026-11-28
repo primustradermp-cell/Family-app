@@ -189,24 +189,26 @@ export function Header({
   return (
     <header className="pt-safe pb-5 sm:pb-7 lg:pt-8">
       <div className="flex items-start justify-between gap-3 sm:items-end">
-        {/* Left: Title + Greeting & Date */}
+        {/* Left: Stylish Title + Prominent Greeting & Date */}
         <div className="min-w-0 flex-1 space-y-1">
-          <h1 className="truncate text-[28px] font-semibold leading-tight tracking-[-0.02em] text-charcoal-700 dark:text-charcoal-50 sm:text-[32px]">
+          <h1 className="font-brand truncate text-[30px] font-semibold leading-tight tracking-[-0.015em] text-charcoal-700 dark:text-charcoal-50 sm:text-[35px]">
             Our Family Hub
           </h1>
 
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[14px] text-charcoal-400 dark:text-charcoal-200 sm:text-[15px]">
-              <span className="font-medium text-charcoal-700/90 dark:text-charcoal-50/90">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[14.5px] sm:text-[15.5px]">
+              <span className="font-semibold text-charcoal-700 dark:text-charcoal-50">
                 {greeting.text}{' '}
                 <span aria-hidden="true" className="ml-0.5">
                   {greeting.icon}
                 </span>
               </span>
-              <span aria-hidden="true" className="text-cream-300 dark:text-charcoal-750">
+              <span aria-hidden="true" className="text-charcoal-500/60 dark:text-charcoal-400">
                 •
               </span>
-              <span>{friendlyDate}</span>
+              <span className="font-semibold text-charcoal-700/85 dark:text-charcoal-200">
+                {friendlyDate}
+              </span>
             </div>
 
             {/* Compact mobile sync badge */}
@@ -239,26 +241,26 @@ export function Header({
                 type="button"
                 onClick={() => onNavigate('home')}
                 aria-current={activePage === 'home' ? 'page' : undefined}
-                className={`focus-ring inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-3.5 text-xs font-medium transition-all ${
+                className={`focus-ring inline-flex min-h-[34px] items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition-all ${
                   activePage === 'home'
-                    ? 'bg-sage-400 text-white shadow-sm dark:bg-sage-350 dark:text-charcoal-900'
-                    : 'text-charcoal-500 hover:text-charcoal-700 dark:text-charcoal-200 dark:hover:text-charcoal-50'
+                    ? 'bg-gradient-to-b from-sage-400 to-sage-500 text-white shadow-elevated -translate-y-[0.5px] dark:from-sage-350 dark:to-sage-400 dark:text-charcoal-900 dark:shadow-elevated-dark'
+                    : 'text-charcoal-600 hover:text-charcoal-700 dark:text-charcoal-200 dark:hover:text-charcoal-50'
                 }`}
               >
-                <Home className="h-3.5 w-3.5" />
+                <Home className="h-3.5 w-3.5" strokeWidth={2.2} />
                 <span>Home</span>
               </button>
               <button
                 type="button"
                 onClick={() => onNavigate('memories')}
                 aria-current={activePage === 'memories' ? 'page' : undefined}
-                className={`focus-ring inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-3.5 text-xs font-medium transition-all ${
+                className={`focus-ring inline-flex min-h-[34px] items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition-all ${
                   activePage === 'memories'
-                    ? 'bg-sage-400 text-white shadow-sm dark:bg-sage-350 dark:text-charcoal-900'
-                    : 'text-charcoal-500 hover:text-charcoal-700 dark:text-charcoal-200 dark:hover:text-charcoal-50'
+                    ? 'bg-gradient-to-b from-sage-400 to-sage-500 text-white shadow-elevated -translate-y-[0.5px] dark:from-sage-350 dark:to-sage-400 dark:text-charcoal-900 dark:shadow-elevated-dark'
+                    : 'text-charcoal-600 hover:text-charcoal-700 dark:text-charcoal-200 dark:hover:text-charcoal-50'
                 }`}
               >
-                <Images className="h-3.5 w-3.5" />
+                <Images className="h-3.5 w-3.5" strokeWidth={2.2} />
                 <span>Memories</span>
               </button>
             </nav>

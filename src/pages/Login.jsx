@@ -42,7 +42,7 @@ export function Login({ onSignIn, signingIn, authError, isDark, onToggleTheme })
           <Heart className="h-6 w-6 fill-sage-400/30 dark:fill-sage-350/30" strokeWidth={1.9} />
         </div>
 
-        <h1 className="mt-6 text-[28px] font-semibold tracking-[-0.02em] text-charcoal-700 dark:text-charcoal-50 sm:text-[30px]">
+        <h1 className="font-brand mt-6 text-[30px] font-semibold tracking-[-0.015em] text-charcoal-700 dark:text-charcoal-50 sm:text-[32px]">
           Our Family Hub
         </h1>
 

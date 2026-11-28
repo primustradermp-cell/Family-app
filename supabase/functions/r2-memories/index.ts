@@ -216,7 +216,8 @@ Deno.serve(async (req: Request) => {
   }
 
   const supabaseUrl = (Deno.env.get('SUPABASE_URL') || '').replace(/\/+$/, '');
-  const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY') || '';
+  const supabaseApiKey =
+    req.headers.get('apikey') || Deno.env.get('SUPABASE_ANON_KEY') || '';
   const r2AccountId = (Deno.env.get('R2_ACCOUNT_ID') || '').trim();
   const r2AccessKeyId = (Deno.env.get('R2_ACCESS_KEY_ID') || '').trim();
   const r2SecretAccessKey = (Deno.env.get('R2_SECRET_ACCESS_KEY') || '').trim();
@@ -251,7 +252,7 @@ Deno.serve(async (req: Request) => {
     authHeader,
     householdId,
     supabaseUrl,
-    supabaseAnonKey
+    supabaseApiKey
   );
   if ('error' in authCheck) {
     return jsonResponse({ error: authCheck.error }, authCheck.status);
@@ -299,7 +300,7 @@ Deno.serve(async (req: Request) => {
     const memRes = await fetch(memUrl, {
       headers: {
         Authorization: authHeader,
-        apikey: supabaseAnonKey,
+        apikey: supabaseApiKey,
       },
     });
 
@@ -358,7 +359,7 @@ Deno.serve(async (req: Request) => {
     const memRes = await fetch(memUrl, {
       headers: {
         Authorization: authHeader,
-        apikey: supabaseAnonKey,
+        apikey: supabaseApiKey,
       },
     });
 

@@ -70,6 +70,17 @@ export function Memories({
     },
   });
 
+  // Automatically clear completed items silently so no extra pop-up lingers on screen
+  useEffect(() => {
+    const hasCompleted = uploadItems.some((i) => i.status === 'completed');
+    if (hasCompleted && !isUploading) {
+      const timer = setTimeout(() => {
+        clearCompleted();
+      }, 450);
+      return () => clearTimeout(timer);
+    }
+  }, [uploadItems, isUploading, clearCompleted]);
+
   // Notify cleanly if connection drops or restores
   const prevOnlineRef = useRef(isOnline);
   useEffect(() => {
@@ -100,10 +111,9 @@ export function Memories({
 
   const handleStartUpload = async (params) => {
     const res = await startUploads(params);
-    if (res?.succeeded > 0) {
-      showToast(
-        res.succeeded === 1 ? 'Memory saved' : `${res.succeeded} memories saved`
-      );
+    if (!res?.error && res?.succeeded > 0) {
+      // Close upload sheet cleanly with zero toast pop-up
+      setIsUploadOpen(false);
     }
     return res;
   };
@@ -149,11 +159,15 @@ export function Memories({
     return result;
   };
 
-  const showFloatingProgress = !isUploadOpen && uploadItems.length > 0;
+  const activeOrFailedUploads = useMemo(
+    () => uploadItems.filter((i) => i.status !== 'completed'),
+    [uploadItems]
+  );
+  const showFloatingProgress = !isUploadOpen && activeOrFailedUploads.length > 0;
 
   return (
     <>
-      <div className="hub-canvas pb-safe-page min-h-screen transition-colors duration-200">
+      <div className="memories-canvas pb-safe-page min-h-screen transition-colors duration-200">
         <div className="px-safe mx-auto max-w-6xl sm:px-6 lg:px-8">
           <Header
             syncState={syncState}
@@ -195,10 +209,10 @@ export function Memories({
                 )}
               </div>
 
-              {/* Active background upload status when modal is closed */}
+              {/* Active background upload status only while uploading or on error */}
               {showFloatingProgress && (
                 <UploadProgress
-                  items={uploadItems}
+                  items={activeOrFailedUploads}
                   compact
                   onRetry={retryItem}
                   onDismiss={dismissItem}

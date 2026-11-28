@@ -58,6 +58,7 @@ export function MemoryLightbox({
   const [editing, setEditing] = useState(false);
   const [editCaption, setEditCaption] = useState('');
   const [editAlbum, setEditAlbum] = useState('');
+  const [showCustomEditAlbum, setShowCustomEditAlbum] = useState(false);
   const [editDate, setEditDate] = useState('');
   const [savingEdit, setSavingEdit] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -143,6 +144,7 @@ export function MemoryLightbox({
   const handleOpenEdit = () => {
     setEditCaption(memory.caption || '');
     setEditAlbum(memory.album || '');
+    setShowCustomEditAlbum(false);
     setEditDate(memory.memory_date || '');
     setEditing(true);
   };
@@ -398,29 +400,72 @@ export function MemoryLightbox({
                 className="focus-ring min-h-[46px] w-full rounded-xl border border-white/15 bg-white/10 px-3.5 py-2 text-[16px] text-white placeholder:text-white/50 sm:text-sm"
               />
 
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <div className="space-y-2.5">
                 <input
                   type="date"
                   value={editDate}
                   onChange={(e) => setEditDate(e.target.value)}
                   aria-label="Edit memory date"
-                  className="focus-ring min-h-[44px] w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-[16px] text-white sm:text-sm"
+                  className="focus-ring min-h-[44px] w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-[16px] text-white sm:w-48 sm:text-sm"
                 />
-                <input
-                  type="text"
-                  list="memory-album-suggestions"
-                  maxLength={40}
-                  value={editAlbum}
-                  onChange={(e) => setEditAlbum(e.target.value)}
-                  placeholder="Album (optional)"
-                  aria-label="Edit album"
-                  className="focus-ring min-h-[44px] w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-[16px] text-white placeholder:text-white/50 sm:text-sm"
-                />
-                <datalist id="memory-album-suggestions">
-                  {albumChoices.map((choice) => (
-                    <option key={choice} value={choice} />
-                  ))}
-                </datalist>
+
+                <div>
+                  <span className="mb-1.5 block text-[11.5px] font-medium uppercase tracking-wider text-white/65">
+                    Album tag
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {albumChoices.map((choice) => {
+                      const active = !showCustomEditAlbum && editAlbum === choice;
+                      return (
+                        <button
+                          key={choice}
+                          type="button"
+                          onClick={() => {
+                            setShowCustomEditAlbum(false);
+                            setEditAlbum(active ? '' : choice);
+                          }}
+                          aria-pressed={active}
+                          className={`focus-ring inline-flex min-h-[36px] items-center rounded-full border px-3.5 py-1 text-[12.5px] font-semibold transition-all active:scale-95 ${
+                            active
+                              ? 'border-sage-350 bg-sage-350 text-charcoal-900 shadow-sm'
+                              : 'border-white/20 bg-white/10 text-white/90 hover:bg-white/20'
+                          }`}
+                        >
+                          {choice}
+                        </button>
+                      );
+                    })}
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowCustomEditAlbum((prev) => !prev);
+                        if (!showCustomEditAlbum) setEditAlbum('');
+                      }}
+                      aria-pressed={showCustomEditAlbum}
+                      className={`focus-ring inline-flex min-h-[36px] items-center rounded-full border px-3 py-1 text-[12.5px] font-medium transition-all active:scale-95 ${
+                        showCustomEditAlbum
+                          ? 'border-terracotta-300 bg-terracotta-300 text-charcoal-900'
+                          : 'border-dashed border-white/25 bg-transparent text-white/75 hover:bg-white/10'
+                      }`}
+                    >
+                      + Custom
+                    </button>
+                  </div>
+
+                  {showCustomEditAlbum && (
+                    <input
+                      type="text"
+                      maxLength={40}
+                      autoFocus
+                      value={editAlbum}
+                      onChange={(e) => setEditAlbum(e.target.value)}
+                      placeholder="New album name..."
+                      aria-label="Custom album name"
+                      className="focus-ring mt-2 min-h-[44px] w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-[16px] text-white placeholder:text-white/50 sm:text-sm"
+                    />
+                  )}
+                </div>
               </div>
 
               <div className="flex items-center justify-end gap-2">

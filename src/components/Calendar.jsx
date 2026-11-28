@@ -143,7 +143,7 @@ export function Calendar({
         <button
           type="button"
           onClick={() => onAddEvent(selectedDateKey)}
-          className="focus-ring inline-flex min-h-[48px] shrink-0 items-center gap-1.5 rounded-full bg-sage-400 px-4 py-2.5 text-[14.5px] font-medium text-white shadow-sm transition-all duration-150 hover:bg-sage-500 active:scale-[0.97] dark:bg-sage-350 dark:text-charcoal-900 dark:hover:bg-sage-300 sm:min-h-[44px] sm:px-4 sm:text-sm"
+          className="focus-ring inline-flex min-h-[46px] shrink-0 items-center gap-1.5 rounded-full bg-gradient-to-b from-sage-400 to-sage-500 px-4 py-2.5 text-[14.5px] font-semibold text-white shadow-elevated -translate-y-[1px] transition-all duration-150 hover:brightness-[1.03] active:translate-y-0 active:scale-[0.97] dark:from-sage-350 dark:to-sage-400 dark:text-charcoal-900 dark:shadow-elevated-dark sm:min-h-[44px] sm:px-4 sm:text-sm"
         >
           <Plus className="h-4 w-4" strokeWidth={2.5} />
           <span>Add Event</span>
@@ -255,11 +255,11 @@ export function Calendar({
                   : ''
               }`}
               aria-pressed={isSelected}
-              className={`focus-ring relative flex min-h-[46px] flex-col items-center justify-center rounded-2xl transition-all duration-150 active:scale-95 sm:min-h-[50px] ${
+              className={`focus-ring relative flex min-h-[46px] flex-col items-center justify-center rounded-2xl transition-all duration-150 active:translate-y-0 active:scale-95 sm:min-h-[50px] ${
                 isSelected
-                  ? 'bg-sage-400 font-semibold text-white shadow-sm dark:bg-sage-350 dark:text-charcoal-900'
+                  ? 'bg-gradient-to-b from-sage-400 to-sage-500 font-bold text-white shadow-elevated ring-2 ring-sage-200/90 -translate-y-0.5 dark:from-sage-350 dark:to-sage-400 dark:text-charcoal-900 dark:ring-sage-350/40 dark:shadow-elevated-dark'
                   : isToday
-                  ? 'bg-sage-100/95 font-semibold text-sage-600 ring-1 ring-inset ring-sage-300 hover:bg-sage-100 dark:bg-sage-350/20 dark:text-sage-200 dark:ring-sage-350/50'
+                  ? 'bg-sage-100/95 font-semibold text-sage-600 ring-1 ring-inset ring-sage-300 shadow-sm hover:bg-sage-100 dark:bg-sage-350/20 dark:text-sage-200 dark:ring-sage-350/50'
                   : day.isCurrentMonth
                   ? 'font-medium text-charcoal-700 hover:bg-cream-200/90 dark:text-charcoal-50 dark:hover:bg-charcoal-750/60'
                   : 'text-charcoal-400/55 hover:bg-cream-200/50 dark:text-charcoal-200/35 dark:hover:bg-charcoal-750/30'
