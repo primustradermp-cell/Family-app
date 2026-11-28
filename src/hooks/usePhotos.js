@@ -1,4 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  evictCachedPreview,
+  getCachedPreviewObjectUrl,
+  readCachedJson,
+  warmPreviewCache,
+  writeCachedJson,
+} from '../lib/instantCache';
 import { supabase } from '../lib/supabase';
 
 const BUCKET = 'household-photos';
@@ -69,13 +76,50 @@ export function usePhotos(householdId, userId) {
   const [setupRequired, setSetupRequired] = useState(false);
   const [error, setError] = useState(null);
   const mountedRef = useRef(true);
+  const localUrlMapRef = useRef(new Map());
 
   useEffect(() => {
     mountedRef.current = true;
+    const urls = localUrlMapRef.current;
     return () => {
       mountedRef.current = false;
+      for (const objUrl of urls.values()) {
+        URL.revokeObjectURL(objUrl);
+      }
+      urls.clear();
     };
   }, []);
+
+  // Hydrate hero banner immediately from local Cache API on cold open (<10ms)
+  useEffect(() => {
+    if (!householdId) return;
+    let cancelled = false;
+
+    const cachedRows = readCachedJson(`banner-photos:${householdId}`);
+    if (!Array.isArray(cachedRows) || !cachedRows.length) return;
+
+    Promise.all(
+      cachedRows.map(async (row) => {
+        let objUrl = localUrlMapRef.current.get(row.storage_path);
+        if (!objUrl) {
+          objUrl = await getCachedPreviewObjectUrl(householdId, row.storage_path);
+          if (objUrl) localUrlMapRef.current.set(row.storage_path, objUrl);
+        }
+        return objUrl ? { ...row, signedUrl: objUrl } : null;
+      })
+    ).then((hydrated) => {
+      if (cancelled || !mountedRef.current) return;
+      const ready = hydrated.filter(Boolean);
+      if (ready.length) {
+        setPhotos((prev) => (prev.length ? prev : ready));
+        setLoading(false);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [householdId]);
 
   const fetchPhotos = useCallback(
     async ({ silent = false } = {}) => {
@@ -85,7 +129,7 @@ export function usePhotos(householdId, userId) {
         return;
       }
 
-      if (!silent) setLoading(true);
+      if (!silent && !localUrlMapRef.current.size) setLoading(true);
       setError(null);
 
       try {
@@ -115,6 +159,8 @@ export function usePhotos(householdId, userId) {
         setSetupRequired(false);
 
         const rows = data ?? [];
+        writeCachedJson(`banner-photos:${householdId}`, rows);
+
         if (!rows.length) {
           setPhotos([]);
           return;
@@ -136,10 +182,18 @@ export function usePhotos(householdId, userId) {
         }
 
         const enriched = rows
-          .map((row) => ({
-            ...row,
-            signedUrl: urlByPath.get(row.storage_path) || null,
-          }))
+          .map((row) => {
+            const remoteUrl = urlByPath.get(row.storage_path) || null;
+            const localUrl = localUrlMapRef.current.get(row.storage_path) || null;
+            if (remoteUrl) {
+              // Warm local preview cache in background for instant next app launch
+              warmPreviewCache(householdId, row.storage_path, remoteUrl);
+            }
+            return {
+              ...row,
+              signedUrl: localUrl || remoteUrl,
+            };
+          })
           .filter((row) => Boolean(row.signedUrl));
 
         setPhotos(enriched);
@@ -316,11 +370,24 @@ export function usePhotos(householdId, userId) {
         return { error: dbError };
       }
 
-      // Remove binary from private storage bucket too
+      // Remove binary from private storage bucket and local preview cache
       await supabase.storage.from(BUCKET).remove([photo.storage_path]);
+      await evictCachedPreview(householdId, photo.storage_path);
+      const oldObjUrl = localUrlMapRef.current.get(photo.storage_path);
+      if (oldObjUrl) {
+        URL.revokeObjectURL(oldObjUrl);
+        localUrlMapRef.current.delete(photo.storage_path);
+      }
 
       if (mountedRef.current) {
-        setPhotos((prev) => prev.filter((item) => item.id !== photo.id));
+        setPhotos((prev) => {
+          const next = prev.filter((item) => item.id !== photo.id);
+          writeCachedJson(
+            `banner-photos:${householdId}`,
+            next.map(({ signedUrl: _s, ...rest }) => rest)
+          );
+          return next;
+        });
       }
       return { error: null };
     },

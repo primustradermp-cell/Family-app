@@ -1,15 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  clearInstantCache,
+  readCachedJson,
+  writeCachedJson,
+} from '../lib/instantCache';
 import { getDefaultNameFromUser } from '../lib/members';
 import { supabase } from '../lib/supabase';
 
 export function useHousehold(user) {
   const userId = user?.id ?? null;
+  const initialCached = userId ? readCachedJson(`household:${userId}`) : null;
 
-  const [household, setHousehold] = useState(null);
-  const [membership, setMembership] = useState(null);
-  const [members, setMembers] = useState([]);
+  const [household, setHousehold] = useState(initialCached?.household ?? null);
+  const [membership, setMembership] = useState(initialCached?.membership ?? null);
+  const [members, setMembers] = useState(initialCached?.members ?? []);
   const [supportsDisplayName, setSupportsDisplayName] = useState(true);
-  const [loading, setLoading] = useState(Boolean(userId));
+  const [loading, setLoading] = useState(Boolean(userId && !initialCached?.household));
   const [error, setError] = useState(null);
   const mountedRef = useRef(true);
 
@@ -36,9 +42,15 @@ export function useHousehold(user) {
 
       if (!membersError && data && mountedRef.current) {
         setMembers(data);
+        if (userId) {
+          const prev = readCachedJson(`household:${userId}`);
+          if (prev) {
+            writeCachedJson(`household:${userId}`, { ...prev, members: data });
+          }
+        }
       }
     },
-    []
+    [userId]
   );
 
   const fetchHousehold = useCallback(async () => {
@@ -51,7 +63,15 @@ export function useHousehold(user) {
       return;
     }
 
-    setLoading(true);
+    const cached = readCachedJson(`household:${userId}`);
+    if (cached?.household) {
+      setHousehold(cached.household);
+      setMembership(cached.membership ?? null);
+      setMembers(cached.members ?? []);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     setError(null);
 
     try {
@@ -87,18 +107,26 @@ export function useHousehold(user) {
         setHousehold(null);
         setMembership(null);
         setMembers([]);
+        await clearInstantCache();
       } else {
         const linkedHousehold = Array.isArray(data.households)
           ? data.households[0]
           : data.households;
 
-        setHousehold(linkedHousehold ?? null);
-        setMembership({
+        const nextMembership = {
           id: data.id,
           household_id: data.household_id,
           user_id: data.user_id,
           role: data.role,
           display_name: data.display_name ?? null,
+        };
+
+        setHousehold(linkedHousehold ?? null);
+        setMembership(nextMembership);
+        writeCachedJson(`household:${userId}`, {
+          household: linkedHousehold ?? null,
+          membership: nextMembership,
+          members: readCachedJson(`household:${userId}`)?.members ?? [],
         });
 
         // Auto-populate friendly first name from Google on first sign-in if empty

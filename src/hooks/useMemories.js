@@ -1,4 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  evictCachedPreview,
+  getCachedPreviewObjectUrl,
+  readCachedJson,
+  warmPreviewCache,
+  writeCachedJson,
+} from '../lib/instantCache';
 import { PRESET_ALBUMS } from '../lib/mediaMetadata';
 import {
   createValidatedThumbnailUrlMap,
@@ -48,13 +55,62 @@ export function useMemories(householdId, activeAlbum = 'All Memories') {
 
   const mountedRef = useRef(true);
   const pageRef = useRef(0);
+  const localThumbUrlsRef = useRef(new Map());
 
   useEffect(() => {
     mountedRef.current = true;
+    const urls = localThumbUrlsRef.current;
     return () => {
       mountedRef.current = false;
+      for (const objUrl of urls.values()) {
+        URL.revokeObjectURL(objUrl);
+      }
+      urls.clear();
     };
   }, []);
+
+  // Hydrate first page of Memories + local thumbnail previews instantly on cold launch
+  useEffect(() => {
+    if (!householdId || activeAlbum !== 'All Memories') return;
+    let cancelled = false;
+
+    const cached = readCachedJson(`memories:${householdId}`);
+    if (!cached?.rows?.length) return;
+
+    setMemories((prev) => (prev.length ? prev : sortMemoriesChronologically(cached.rows)));
+    if (typeof cached.totalCount === 'number') {
+      setTotalCount((prev) => (prev > 0 ? prev : cached.totalCount));
+    }
+    setLoading(false);
+
+    Promise.all(
+      cached.rows.map(async (row) => {
+        const previewPath = row.thumbnail_path || (row.media_type === 'image' ? row.storage_path : null);
+        if (!previewPath) return null;
+        let objUrl = localThumbUrlsRef.current.get(row.id);
+        if (!objUrl) {
+          objUrl = await getCachedPreviewObjectUrl(householdId, previewPath);
+          if (objUrl) localThumbUrlsRef.current.set(row.id, objUrl);
+        }
+        return objUrl ? [row.id, objUrl] : null;
+      })
+    ).then((pairs) => {
+      if (cancelled || !mountedRef.current) return;
+      const valid = pairs.filter(Boolean);
+      if (!valid.length) return;
+      setThumbnailUrls((prev) => {
+        const next = new Map(prev);
+        for (const [id, url] of valid) {
+          if (!next.has(id)) next.set(id, url);
+        }
+        return next;
+      });
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [householdId, activeAlbum]);
 
   const signThumbnailsForList = useCallback(
     async (items) => {
@@ -62,10 +118,20 @@ export function useMemories(householdId, activeAlbum = 'All Memories') {
       const signedMap = await createValidatedThumbnailUrlMap(items, householdId, 300);
       if (!mountedRef.current || !signedMap.size) return;
 
+      const byId = new Map(items.map((m) => [m.id, m]));
+
       setThumbnailUrls((prev) => {
         const next = new Map(prev);
-        for (const [id, url] of signedMap.entries()) {
-          next.set(id, url);
+        for (const [id, remoteUrl] of signedMap.entries()) {
+          const item = byId.get(id);
+          const previewPath =
+            item?.thumbnail_path || (item?.media_type === 'image' ? item?.storage_path : null);
+          if (previewPath) {
+            warmPreviewCache(householdId, previewPath, remoteUrl);
+          }
+          // Prefer stable local object URL when already hydrated to prevent image flicker
+          const localUrl = localThumbUrlsRef.current.get(id);
+          next.set(id, localUrl || remoteUrl);
         }
         return next;
       });
@@ -122,8 +188,14 @@ export function useMemories(householdId, activeAlbum = 'All Memories') {
       }
 
       if (!silent) {
-        if (append) setLoadingMore(true);
-        else setLoading(true);
+        if (append) {
+          setLoadingMore(true);
+        } else if (
+          activeAlbum !== 'All Memories' ||
+          !readCachedJson(`memories:${householdId}`)?.rows?.length
+        ) {
+          setLoading(true);
+        }
       }
       setError(null);
 
@@ -179,7 +251,14 @@ export function useMemories(householdId, activeAlbum = 'All Memories') {
             return sortMemoriesChronologically([...byId.values()]);
           });
         } else {
-          setMemories(sortMemoriesChronologically(rows));
+          const sorted = sortMemoriesChronologically(rows);
+          setMemories(sorted);
+          if (!activeAlbum || activeAlbum === 'All Memories') {
+            writeCachedJson(`memories:${householdId}`, {
+              rows: sorted.slice(0, PAGE_SIZE),
+              totalCount: count ?? sorted.length,
+            });
+          }
         }
 
         await signThumbnailsForList(rows);
@@ -369,6 +448,9 @@ export function useMemories(householdId, activeAlbum = 'All Memories') {
       }
 
       if (data && mountedRef.current) {
+        if (memory.thumbnail_path) {
+          evictCachedPreview(householdId, memory.thumbnail_path);
+        }
         handleRealtimeUpdate(data);
       }
       return { data, error: null };

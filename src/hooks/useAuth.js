@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { clearInstantCache } from '../lib/instantCache';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 
 function readOAuthErrorFromUrl() {
@@ -53,8 +54,11 @@ export function useAuth() {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    } = supabase.auth.onAuthStateChange((event, nextSession) => {
       if (!isMounted) return;
+      if (event === 'SIGNED_OUT') {
+        clearInstantCache();
+      }
       setSession(nextSession ?? null);
       setLoading(false);
       setSigningIn(false);
@@ -89,6 +93,7 @@ export function useAuth() {
   const signOut = useCallback(async () => {
     if (!supabase) return;
     setAuthError(null);
+    await clearInstantCache();
     const { error } = await supabase.auth.signOut();
     if (error) {
       setAuthError(error.message || 'Could not sign out cleanly. Please try again.');
