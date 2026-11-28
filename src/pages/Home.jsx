@@ -158,11 +158,17 @@ export function Home({
   };
 
   const handleQuickAddReminderFocus = () => {
-    const section = document.getElementById('key-reminders');
-    section?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    setTimeout(() => {
-      quickAddInputRef.current?.focus();
-    }, 260);
+    const input = quickAddInputRef.current;
+    if (input) {
+      // Focus synchronously inside the tap gesture so iOS opens the keyboard right away
+      input.focus();
+      requestAnimationFrame(() => {
+        input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+    } else {
+      const section = document.getElementById('key-reminders');
+      section?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
   };
 
   const handleOpenEditEvent = (event) => {

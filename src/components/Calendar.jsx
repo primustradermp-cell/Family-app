@@ -143,7 +143,7 @@ export function Calendar({
         <button
           type="button"
           onClick={() => onAddEvent(selectedDateKey)}
-          className="focus-ring inline-flex min-h-[46px] shrink-0 items-center gap-1.5 rounded-full bg-gradient-to-b from-sage-400 to-sage-500 px-4 py-2.5 text-[14.5px] font-semibold text-white shadow-elevated -translate-y-[1px] transition-all duration-150 hover:brightness-[1.03] active:translate-y-0 active:scale-[0.97] dark:from-sage-350 dark:to-sage-400 dark:text-charcoal-900 dark:shadow-elevated-dark sm:min-h-[44px] sm:px-4 sm:text-sm"
+          className="focus-ring hidden min-h-[44px] shrink-0 items-center gap-1.5 rounded-full bg-gradient-to-b from-sage-400 to-sage-500 px-4 py-2.5 text-sm font-semibold text-white shadow-elevated -translate-y-[1px] transition-all duration-150 hover:brightness-[1.03] active:translate-y-0 active:scale-[0.97] dark:from-sage-350 dark:to-sage-400 dark:text-charcoal-900 dark:shadow-elevated-dark lg:inline-flex"
         >
           <Plus className="h-4 w-4" strokeWidth={2.5} />
           <span>Add Event</span>

@@ -62,8 +62,8 @@ export function MobileQuickAction({ hidden = false, onAddEvent, onAddReminder })
               type="button"
               role="menuitem"
               onClick={() => {
-                setOpen(false);
                 onAddReminder();
+                setOpen(false);
               }}
               className="focus-ring mt-0.5 flex min-h-[46px] w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-[15px] font-medium text-charcoal-700 transition-colors hover:bg-cream-200/80 active:scale-[0.98] dark:text-charcoal-50 dark:hover:bg-charcoal-750/70"
             >
