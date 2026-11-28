@@ -139,7 +139,7 @@
 
 @layer utilities {
   .pt-safe {
-    padding-top: max(0.875rem, env(safe-area-inset-top));
+    padding-top: calc(env(safe-area-inset-top) + 1.5rem);
   }
 
   .pb-safe {

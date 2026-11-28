@@ -1,6 +1,6 @@
 /* Our Family Hub — Offline App-Shell & iOS Web Push Service Worker */
 
-const CACHE_NAME = 'family-hub-shell-v2';
+const CACHE_NAME = 'family-hub-shell-v3';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
