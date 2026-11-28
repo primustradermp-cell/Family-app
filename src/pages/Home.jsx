@@ -207,66 +207,68 @@ export function Home({ user, household, isDark, onToggleTheme, onSignOut }) {
   const dataError = eventsError || remindersError;
 
   return (
-    <div className="hub-canvas pb-safe-page min-h-screen transition-colors duration-200">
-      <div className="px-safe mx-auto max-w-6xl sm:px-6 lg:px-8">
-        <Header
-          syncState={syncState}
-          isDark={isDark}
-          onToggleTheme={onToggleTheme}
-          user={user}
-          householdName={household?.name}
-          onSignOut={onSignOut}
-        />
+    <>
+      <div className="hub-canvas pb-safe-page min-h-screen transition-colors duration-200">
+        <div className="px-safe mx-auto max-w-6xl sm:px-6 lg:px-8">
+          <Header
+            syncState={syncState}
+            isDark={isDark}
+            onToggleTheme={onToggleTheme}
+            user={user}
+            householdName={household?.name}
+            onSignOut={onSignOut}
+          />
 
-        {dataError && (
-          <div
-            role="alert"
-            className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-terracotta-200 bg-terracotta-50 px-4 py-3 text-[14px] text-terracotta-600 dark:border-terracotta-300/35 dark:bg-terracotta-300/15 dark:text-terracotta-200"
-          >
-            <div className="flex items-center gap-2.5">
-              <AlertCircle className="h-4 w-4 shrink-0" />
-              <span>We had trouble syncing some household items.</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                refetchEvents();
-                refetchReminders();
-              }}
-              className="focus-ring inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-cream-50 px-3.5 py-1 text-xs font-medium text-terracotta-600 shadow-sm transition-colors hover:bg-cream-200 dark:bg-charcoal-800 dark:text-terracotta-200"
+          {dataError && (
+            <div
+              role="alert"
+              className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-terracotta-200 bg-terracotta-50 px-4 py-3 text-[14px] text-terracotta-600 dark:border-terracotta-300/35 dark:bg-terracotta-300/15 dark:text-terracotta-200"
             >
-              <RefreshCw className="h-3.5 w-3.5" />
-              <span>Retry</span>
-            </button>
-          </div>
-        )}
+              <div className="flex items-center gap-2.5">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                <span>We had trouble syncing some household items.</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  refetchEvents();
+                  refetchReminders();
+                }}
+                className="focus-ring inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-cream-50 px-3.5 py-1 text-xs font-medium text-terracotta-600 shadow-sm transition-colors hover:bg-cream-200 dark:bg-charcoal-800 dark:text-terracotta-200"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                <span>Retry</span>
+              </button>
+            </div>
+          )}
 
-        <main className="grid grid-cols-1 items-start gap-5 sm:gap-6 lg:grid-cols-12 lg:gap-7">
-          <div className="lg:col-span-7">
-            <Calendar
-              events={events}
-              selectedDateKey={selectedDateKey}
-              onSelectDate={setSelectedDateKey}
-              onAddEvent={handleOpenAddEvent}
-              onSelectEvent={setActiveEvent}
-              loading={eventsLoading && !eventsLoaded}
-            />
-          </div>
+          <main className="grid grid-cols-1 items-start gap-5 sm:gap-6 lg:grid-cols-12 lg:gap-7">
+            <div className="lg:col-span-7">
+              <Calendar
+                events={events}
+                selectedDateKey={selectedDateKey}
+                onSelectDate={setSelectedDateKey}
+                onAddEvent={handleOpenAddEvent}
+                onSelectEvent={setActiveEvent}
+                loading={eventsLoading && !eventsLoaded}
+              />
+            </div>
 
-          <div className="lg:col-span-5">
-            <ReminderBoard
-              activeReminders={activeReminders}
-              completedReminders={completedReminders}
-              loading={remindersLoading && !remindersLoaded}
-              quickAddInputRef={quickAddInputRef}
-              onAddReminder={handleAddReminder}
-              onToggleComplete={handleToggleReminderComplete}
-              onTogglePin={handleToggleReminderPin}
-              onUpdateReminder={handleUpdateReminder}
-              onDeleteReminder={handleDeleteReminder}
-            />
-          </div>
-        </main>
+            <div className="lg:col-span-5">
+              <ReminderBoard
+                activeReminders={activeReminders}
+                completedReminders={completedReminders}
+                loading={remindersLoading && !remindersLoaded}
+                quickAddInputRef={quickAddInputRef}
+                onAddReminder={handleAddReminder}
+                onToggleComplete={handleToggleReminderComplete}
+                onTogglePin={handleToggleReminderPin}
+                onUpdateReminder={handleUpdateReminder}
+                onDeleteReminder={handleDeleteReminder}
+              />
+            </div>
+          </main>
+        </div>
       </div>
 
       <MobileQuickAction
@@ -294,6 +296,6 @@ export function Home({ user, household, isDark, onToggleTheme, onSignOut }) {
       />
 
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
-    </div>
+    </>
   );
 }
