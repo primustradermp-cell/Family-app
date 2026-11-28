@@ -1,11 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
+import { filterSuggestions } from '../lib/suggestionHistory';
 import { MemberBadge } from './MemberBadge';
+import { SuggestionList } from './SuggestionList';
 
 export function ShoppingListModal({
   isOpen,
   pendingItems,
   collectedItems,
+  suggestions = [],
   loading,
   setupRequired,
   membersById,
@@ -18,31 +21,80 @@ export function ShoppingListModal({
 }) {
   const [newItemName, setNewItemName] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const [activeSuggestionIndex, setActiveSuggestionIndex] = useState(-1);
   const inputRef = useRef(null);
+
+  const matchingSuggestions = useMemo(() => {
+    if (!showSuggestions) return [];
+    return filterSuggestions(suggestions, newItemName, {
+      limit: 5,
+      excludeValues: pendingItems.map((item) => item.name),
+    });
+  }, [showSuggestions, suggestions, newItemName, pendingItems]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setShowSuggestions(false);
+      setActiveSuggestionIndex(-1);
+    }
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        if (showSuggestions && matchingSuggestions.length > 0) {
+          setShowSuggestions(false);
+          setActiveSuggestionIndex(-1);
+          return;
+        }
+        onClose();
+      }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, showSuggestions, matchingSuggestions.length, onClose]);
 
   if (!isOpen) return null;
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    const trimmed = newItemName.trim();
+  const submitItemValue = async (rawValue) => {
+    const trimmed = rawValue.trim();
     if (!trimmed || submitting) return;
 
     setSubmitting(true);
+    setShowSuggestions(false);
+    setActiveSuggestionIndex(-1);
     const res = await onAddItem(trimmed);
     setSubmitting(false);
 
     if (!res?.error) {
       setNewItemName('');
       inputRef.current?.focus();
+    }
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    await submitItemValue(newItemName);
+  };
+
+  const handleInputKeyDown = (e) => {
+    if (matchingSuggestions.length === 0) return;
+
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActiveSuggestionIndex((prev) =>
+        prev < matchingSuggestions.length - 1 ? prev + 1 : 0
+      );
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActiveSuggestionIndex((prev) =>
+        prev > 0 ? prev - 1 : matchingSuggestions.length - 1
+      );
+    } else if (e.key === 'Enter' && activeSuggestionIndex >= 0) {
+      e.preventDefault();
+      submitItemValue(matchingSuggestions[activeSuggestionIndex]);
     }
   };
 
@@ -108,11 +160,26 @@ export function ShoppingListModal({
                   ref={inputRef}
                   id="shopping-item-input"
                   type="text"
+                  autoComplete="off"
+                  role="combobox"
+                  aria-autocomplete="list"
+                  aria-expanded={matchingSuggestions.length > 0}
+                  aria-controls="shopping-suggestions"
                   maxLength={120}
                   disabled={submitting}
                   placeholder="Add to weekly shop (e.g. Milk, Eggs)..."
                   value={newItemName}
-                  onChange={(e) => setNewItemName(e.target.value)}
+                  onFocus={() => setShowSuggestions(true)}
+                  onBlur={() => {
+                    setShowSuggestions(false);
+                    setActiveSuggestionIndex(-1);
+                  }}
+                  onKeyDown={handleInputKeyDown}
+                  onChange={(e) => {
+                    setNewItemName(e.target.value);
+                    setShowSuggestions(true);
+                    setActiveSuggestionIndex(-1);
+                  }}
                   className="min-w-0 flex-1 bg-transparent py-2 text-[16px] text-charcoal-700 placeholder:text-charcoal-400 focus:outline-none dark:text-charcoal-50 dark:placeholder:text-charcoal-200/60 sm:text-[15px]"
                 />
                 <button
@@ -124,6 +191,15 @@ export function ShoppingListModal({
                   <Plus className="h-5 w-5" strokeWidth={2.5} />
                 </button>
               </div>
+
+              <SuggestionList
+                listId="shopping-suggestions"
+                suggestions={matchingSuggestions}
+                query={newItemName}
+                activeIndex={activeSuggestionIndex}
+                mode="add"
+                onSelect={submitItemValue}
+              />
             </form>
 
             {/* Scrollable shopping checklist */}

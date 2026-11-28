@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
+import {
+  mergeSuggestionPool,
+  readSuggestionHistory,
+  recordSuggestions,
+} from '../lib/suggestionHistory';
 
 const COLLECTED_RETENTION_MS = 60 * 60 * 1000; // 1 hour
 
@@ -34,11 +39,18 @@ function isExpiredCollected(item, nowMs) {
 
 export function useShoppingList(householdId, userId) {
   const [items, setItems] = useState([]);
+  const [historyNames, setHistoryNames] = useState(() =>
+    readSuggestionHistory(householdId, 'shopping')
+  );
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [loading, setLoading] = useState(Boolean(householdId));
   const [setupRequired, setSetupRequired] = useState(false);
   const [error, setError] = useState(null);
   const mountedRef = useRef(true);
+
+  useEffect(() => {
+    setHistoryNames(readSuggestionHistory(householdId, 'shopping'));
+  }, [householdId]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -103,6 +115,15 @@ export function useShoppingList(householdId, userId) {
 
         const now = Date.now();
         const rows = data ?? [];
+        if (rows.length > 0) {
+          setHistoryNames(
+            recordSuggestions(
+              householdId,
+              'shopping',
+              rows.map((row) => row.name)
+            )
+          );
+        }
         const hasExpired = rows.some((row) => isExpiredCollected(row, now));
         if (hasExpired) {
           purgeExpiredCollected();
@@ -142,6 +163,9 @@ export function useShoppingList(householdId, userId) {
           if (!mountedRef.current) return;
           if ((payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') && payload.new) {
             setItems((prev) => upsertById(prev, payload.new));
+            if (payload.new.name) {
+              setHistoryNames(recordSuggestions(householdId, 'shopping', payload.new.name));
+            }
           } else if (payload.eventType === 'DELETE' && payload.old?.id) {
             setItems((prev) => prev.filter((item) => item.id !== payload.old.id));
           }
@@ -186,6 +210,7 @@ export function useShoppingList(householdId, userId) {
       if (insertError) return { error: insertError };
       if (data && mountedRef.current) {
         setItems((prev) => upsertById(prev, data));
+        setHistoryNames(recordSuggestions(householdId, 'shopping', data.name || trimmed));
       }
       return { data, error: null };
     },
@@ -291,9 +316,19 @@ export function useShoppingList(householdId, userId) {
     return { pendingItems: pending, collectedItems: collected };
   }, [items, nowMs]);
 
+  const suggestions = useMemo(
+    () =>
+      mergeSuggestionPool(
+        items.map((item) => item.name),
+        historyNames
+      ),
+    [items, historyNames]
+  );
+
   return {
     pendingItems,
     collectedItems,
+    suggestions,
     loading,
     setupRequired,
     error,

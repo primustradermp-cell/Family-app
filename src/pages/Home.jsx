@@ -47,6 +47,7 @@ export function Home({
 
   const {
     events,
+    suggestions: eventSuggestions,
     loading: eventsLoading,
     hasLoaded: eventsLoaded,
     error: eventsError,
@@ -61,6 +62,7 @@ export function Home({
     activeReminders,
     completedReminders,
     archivedReminders,
+    suggestions: reminderSuggestions,
     loading: remindersLoading,
     hasLoaded: remindersLoaded,
     error: remindersError,
@@ -85,6 +87,7 @@ export function Home({
   const {
     pendingItems: shoppingPending,
     collectedItems: shoppingCollected,
+    suggestions: shoppingSuggestions,
     loading: shoppingLoading,
     setupRequired: shoppingSetupRequired,
     addItem: addShoppingItem,
@@ -350,6 +353,7 @@ export function Home({
                 activeReminders={activeReminders}
                 completedReminders={completedReminders}
                 archivedCount={archivedReminders.length}
+                suggestions={reminderSuggestions}
                 membersById={membersById}
                 currentUser={user}
                 loading={remindersLoading && !remindersLoaded}
@@ -406,6 +410,7 @@ export function Home({
         isOpen={isShoppingOpen}
         pendingItems={shoppingPending}
         collectedItems={shoppingCollected}
+        suggestions={shoppingSuggestions}
         loading={shoppingLoading}
         setupRequired={shoppingSetupRequired}
         membersById={membersById}
@@ -454,6 +459,7 @@ export function Home({
         isOpen={isEventModalOpen}
         initialDate={eventModalDate}
         editingEvent={editingEvent}
+        suggestions={eventSuggestions}
         onClose={() => {
           setIsEventModalOpen(false);
           setEditingEvent(null);

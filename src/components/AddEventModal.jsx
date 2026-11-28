@@ -1,9 +1,18 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { CATEGORIES } from '../lib/categories';
 import { toTimeInputValue } from '../lib/dates';
+import { filterSuggestions } from '../lib/suggestionHistory';
+import { SuggestionList } from './SuggestionList';
 
-export function AddEventModal({ isOpen, initialDate, editingEvent, onClose, onSave }) {
+export function AddEventModal({
+  isOpen,
+  initialDate,
+  editingEvent,
+  suggestions = [],
+  onClose,
+  onSave,
+}) {
   const [title, setTitle] = useState('');
   const [eventDate, setEventDate] = useState(initialDate || '');
   const [eventTime, setEventTime] = useState('');
@@ -11,8 +20,15 @@ export function AddEventModal({ isOpen, initialDate, editingEvent, onClose, onSa
   const [notes, setNotes] = useState('');
   const [validationError, setValidationError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const [activeSuggestionIndex, setActiveSuggestionIndex] = useState(-1);
 
   const titleInputRef = useRef(null);
+
+  const matchingSuggestions = useMemo(() => {
+    if (!showSuggestions) return [];
+    return filterSuggestions(suggestions, title, { limit: 5 });
+  }, [showSuggestions, suggestions, title]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -32,6 +48,8 @@ export function AddEventModal({ isOpen, initialDate, editingEvent, onClose, onSa
     }
     setValidationError('');
     setSaving(false);
+    setShowSuggestions(false);
+    setActiveSuggestionIndex(-1);
 
     const timer = setTimeout(() => {
       titleInputRef.current?.focus();
@@ -42,15 +60,47 @@ export function AddEventModal({ isOpen, initialDate, editingEvent, onClose, onSa
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape' && !saving) onClose();
+      if (e.key === 'Escape' && !saving) {
+        if (showSuggestions && matchingSuggestions.length > 0) {
+          setShowSuggestions(false);
+          setActiveSuggestionIndex(-1);
+          return;
+        }
+        onClose();
+      }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, saving, onClose]);
+  }, [isOpen, saving, showSuggestions, matchingSuggestions.length, onClose]);
 
   if (!isOpen) return null;
 
   const isEditing = Boolean(editingEvent);
+
+  const handleSelectSuggestion = (selectedTitle) => {
+    setTitle(selectedTitle);
+    setShowSuggestions(false);
+    setActiveSuggestionIndex(-1);
+  };
+
+  const handleTitleKeyDown = (e) => {
+    if (matchingSuggestions.length === 0) return;
+
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActiveSuggestionIndex((prev) =>
+        prev < matchingSuggestions.length - 1 ? prev + 1 : 0
+      );
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActiveSuggestionIndex((prev) =>
+        prev > 0 ? prev - 1 : matchingSuggestions.length - 1
+      );
+    } else if (e.key === 'Enter' && activeSuggestionIndex >= 0) {
+      e.preventDefault();
+      handleSelectSuggestion(matchingSuggestions[activeSuggestionIndex]);
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -142,12 +192,34 @@ export function AddEventModal({ isOpen, initialDate, editingEvent, onClose, onSa
               ref={titleInputRef}
               id="event-title"
               type="text"
+              autoComplete="off"
+              role="combobox"
+              aria-autocomplete="list"
+              aria-expanded={matchingSuggestions.length > 0}
+              aria-controls="event-title-suggestions"
               required
               maxLength={140}
               placeholder="e.g. School parents evening, Family dinner"
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
+              onBlur={() => {
+                setShowSuggestions(false);
+                setActiveSuggestionIndex(-1);
+              }}
+              onKeyDown={handleTitleKeyDown}
+              onChange={(e) => {
+                setTitle(e.target.value);
+                setShowSuggestions(true);
+                setActiveSuggestionIndex(-1);
+              }}
               className="focus-ring mt-1.5 min-h-[48px] w-full rounded-xl border border-cream-300 bg-cream-200/45 px-3.5 py-2.5 text-[16px] text-charcoal-700 placeholder:text-charcoal-400 transition-colors focus:border-sage-400 focus:bg-cream-50 dark:border-charcoal-750 dark:bg-charcoal-850 dark:text-charcoal-50 dark:placeholder:text-charcoal-200/60 dark:focus:border-sage-350 sm:text-[15px]"
+            />
+            <SuggestionList
+              listId="event-title-suggestions"
+              suggestions={matchingSuggestions}
+              query={title}
+              activeIndex={activeSuggestionIndex}
+              mode="fill"
+              onSelect={handleSelectSuggestion}
             />
           </div>
 

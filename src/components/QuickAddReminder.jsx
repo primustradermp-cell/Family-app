@@ -1,16 +1,55 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Calendar, Pin, Plus, SlidersHorizontal, X } from 'lucide-react';
 import { CATEGORIES } from '../lib/categories';
+import { filterSuggestions } from '../lib/suggestionHistory';
+import { SuggestionList } from './SuggestionList';
 
-export function QuickAddReminder({ onAdd, inputRef }) {
+export function QuickAddReminder({ onAdd, inputRef, suggestions = [] }) {
   const [title, setTitle] = useState('');
   const [showOptions, setShowOptions] = useState(false);
   const [dueDate, setDueDate] = useState('');
   const [category, setCategory] = useState('');
   const [isPinned, setIsPinned] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const [activeSuggestionIndex, setActiveSuggestionIndex] = useState(-1);
 
   const hasExtras = Boolean(dueDate || category || isPinned);
+
+  const matchingSuggestions = useMemo(() => {
+    if (!showSuggestions) return [];
+    return filterSuggestions(suggestions, title, { limit: 5 });
+  }, [showSuggestions, suggestions, title]);
+
+  const handleSelectSuggestion = (selectedTitle) => {
+    setTitle(selectedTitle);
+    setShowSuggestions(false);
+    setActiveSuggestionIndex(-1);
+    inputRef?.current?.focus();
+  };
+
+  const handleInputKeyDown = (e) => {
+    if (matchingSuggestions.length === 0) return;
+
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActiveSuggestionIndex((prev) =>
+        prev < matchingSuggestions.length - 1 ? prev + 1 : 0
+      );
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActiveSuggestionIndex((prev) =>
+        prev > 0 ? prev - 1 : matchingSuggestions.length - 1
+      );
+    } else if (e.key === 'Enter' && activeSuggestionIndex >= 0) {
+      e.preventDefault();
+      handleSelectSuggestion(matchingSuggestions[activeSuggestionIndex]);
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      setShowSuggestions(false);
+      setActiveSuggestionIndex(-1);
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -18,6 +57,8 @@ export function QuickAddReminder({ onAdd, inputRef }) {
     if (!trimmed || submitting) return;
 
     setSubmitting(true);
+    setShowSuggestions(false);
+    setActiveSuggestionIndex(-1);
     const result = await onAdd({
       title: trimmed,
       due_date: dueDate || null,
@@ -46,10 +87,25 @@ export function QuickAddReminder({ onAdd, inputRef }) {
           ref={inputRef}
           id="quick-add-reminder"
           type="text"
+          autoComplete="off"
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded={matchingSuggestions.length > 0}
+          aria-controls="reminder-suggestions"
           maxLength={180}
           placeholder="Add a reminder..."
           value={title}
-          onChange={(e) => setTitle(e.target.value)}
+          onFocus={() => setShowSuggestions(true)}
+          onBlur={() => {
+            setShowSuggestions(false);
+            setActiveSuggestionIndex(-1);
+          }}
+          onKeyDown={handleInputKeyDown}
+          onChange={(e) => {
+            setTitle(e.target.value);
+            setShowSuggestions(true);
+            setActiveSuggestionIndex(-1);
+          }}
           disabled={submitting}
           className="min-w-0 flex-1 bg-transparent py-2 text-[16px] text-charcoal-700 placeholder:text-charcoal-400 focus:outline-none dark:text-charcoal-50 dark:placeholder:text-charcoal-200/65 sm:text-[15px]"
         />
@@ -81,6 +137,15 @@ export function QuickAddReminder({ onAdd, inputRef }) {
           <Plus className="h-5 w-5" strokeWidth={2.5} />
         </button>
       </div>
+
+      <SuggestionList
+        listId="reminder-suggestions"
+        suggestions={matchingSuggestions}
+        query={title}
+        activeIndex={activeSuggestionIndex}
+        mode="fill"
+        onSelect={handleSelectSuggestion}
+      />
 
       {/* Optional compact details drawer (due date, category, pin) */}
       {showOptions && (

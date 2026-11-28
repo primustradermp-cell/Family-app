@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
+import {
+  mergeSuggestionPool,
+  readSuggestionHistory,
+  recordSuggestions,
+} from '../lib/suggestionHistory';
 
 function sortReminders(list) {
   return [...list].sort((a, b) => {
@@ -43,12 +48,19 @@ const ARCHIVE_AFTER_MS = 24 * 60 * 60 * 1000;
 
 export function useReminders(householdId, userId) {
   const [reminders, setReminders] = useState([]);
+  const [historyTitles, setHistoryTitles] = useState(() =>
+    readSuggestionHistory(householdId, 'reminders')
+  );
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [loading, setLoading] = useState(Boolean(householdId));
   const [hasLoaded, setHasLoaded] = useState(false);
   const [error, setError] = useState(null);
   const [realtimeStatus, setRealtimeStatus] = useState('connecting');
   const mountedRef = useRef(true);
+
+  useEffect(() => {
+    setHistoryTitles(readSuggestionHistory(householdId, 'reminders'));
+  }, [householdId]);
 
   useEffect(() => {
     const timer = setInterval(() => setNowMs(Date.now()), 5 * 60 * 1000);
@@ -85,7 +97,17 @@ export function useReminders(householdId, userId) {
         if (fetchError) throw fetchError;
         if (!mountedRef.current) return;
 
-        setReminders(sortReminders(data ?? []));
+        const rows = data ?? [];
+        if (rows.length > 0) {
+          setHistoryTitles(
+            recordSuggestions(
+              householdId,
+              'reminders',
+              rows.map((row) => row.title)
+            )
+          );
+        }
+        setReminders(sortReminders(rows));
         setHasLoaded(true);
       } catch (err) {
         if (!mountedRef.current) return;
@@ -123,8 +145,14 @@ export function useReminders(householdId, userId) {
           if (!mountedRef.current) return;
           if (payload.eventType === 'INSERT' && payload.new) {
             setReminders((prev) => upsertById(prev, payload.new));
+            if (payload.new.title) {
+              setHistoryTitles(recordSuggestions(householdId, 'reminders', payload.new.title));
+            }
           } else if (payload.eventType === 'UPDATE' && payload.new) {
             setReminders((prev) => upsertById(prev, payload.new));
+            if (payload.new.title) {
+              setHistoryTitles(recordSuggestions(householdId, 'reminders', payload.new.title));
+            }
           } else if (payload.eventType === 'DELETE' && payload.old?.id) {
             setReminders((prev) => prev.filter((item) => item.id !== payload.old.id));
           }
@@ -187,6 +215,7 @@ export function useReminders(householdId, userId) {
 
       if (data && mountedRef.current) {
         setReminders((prev) => upsertById(prev, data));
+        setHistoryTitles(recordSuggestions(householdId, 'reminders', data.title || trimmed));
       }
       return { data, error: null };
     },
@@ -291,6 +320,7 @@ export function useReminders(householdId, userId) {
 
       if (data && mountedRef.current) {
         setReminders((prev) => upsertById(prev, data));
+        setHistoryTitles(recordSuggestions(householdId, 'reminders', data.title || updates.title));
       }
       return { data, error: null };
     },
@@ -351,11 +381,21 @@ export function useReminders(householdId, userId) {
     return { completedReminders: recent, archivedReminders: archived };
   }, [reminders, nowMs]);
 
+  const suggestions = useMemo(
+    () =>
+      mergeSuggestionPool(
+        reminders.map((item) => item.title),
+        historyTitles
+      ),
+    [reminders, historyTitles]
+  );
+
   return {
     reminders,
     activeReminders,
     completedReminders,
     archivedReminders,
+    suggestions,
     loading,
     hasLoaded,
     error,

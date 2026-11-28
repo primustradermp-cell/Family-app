@@ -1,5 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
+import {
+  mergeSuggestionPool,
+  readSuggestionHistory,
+  recordSuggestions,
+} from '../lib/suggestionHistory';
 
 function sortEvents(list) {
   return [...list].sort((a, b) => {
@@ -28,11 +33,18 @@ function upsertById(list, item) {
 
 export function useEvents(householdId, userId) {
   const [events, setEvents] = useState([]);
+  const [historyTitles, setHistoryTitles] = useState(() =>
+    readSuggestionHistory(householdId, 'events')
+  );
   const [loading, setLoading] = useState(Boolean(householdId));
   const [hasLoaded, setHasLoaded] = useState(false);
   const [error, setError] = useState(null);
   const [realtimeStatus, setRealtimeStatus] = useState('connecting');
   const mountedRef = useRef(true);
+
+  useEffect(() => {
+    setHistoryTitles(readSuggestionHistory(householdId, 'events'));
+  }, [householdId]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -64,7 +76,17 @@ export function useEvents(householdId, userId) {
         if (fetchError) throw fetchError;
         if (!mountedRef.current) return;
 
-        setEvents(sortEvents(data ?? []));
+        const rows = data ?? [];
+        if (rows.length > 0) {
+          setHistoryTitles(
+            recordSuggestions(
+              householdId,
+              'events',
+              rows.map((row) => row.title)
+            )
+          );
+        }
+        setEvents(sortEvents(rows));
         setHasLoaded(true);
       } catch (err) {
         if (!mountedRef.current) return;
@@ -102,8 +124,14 @@ export function useEvents(householdId, userId) {
           if (!mountedRef.current) return;
           if (payload.eventType === 'INSERT' && payload.new) {
             setEvents((prev) => upsertById(prev, payload.new));
+            if (payload.new.title) {
+              setHistoryTitles(recordSuggestions(householdId, 'events', payload.new.title));
+            }
           } else if (payload.eventType === 'UPDATE' && payload.new) {
             setEvents((prev) => upsertById(prev, payload.new));
+            if (payload.new.title) {
+              setHistoryTitles(recordSuggestions(householdId, 'events', payload.new.title));
+            }
           } else if (payload.eventType === 'DELETE' && payload.old?.id) {
             setEvents((prev) => prev.filter((item) => item.id !== payload.old.id));
           }
@@ -163,6 +191,7 @@ export function useEvents(householdId, userId) {
 
       if (data && mountedRef.current) {
         setEvents((prev) => upsertById(prev, data));
+        setHistoryTitles(recordSuggestions(householdId, 'events', data.title || payload.title));
       }
       return { data, error: null };
     },
@@ -197,6 +226,7 @@ export function useEvents(householdId, userId) {
 
       if (data && mountedRef.current) {
         setEvents((prev) => upsertById(prev, data));
+        setHistoryTitles(recordSuggestions(householdId, 'events', data.title || updates.title));
       }
       return { data, error: null };
     },
@@ -227,8 +257,18 @@ export function useEvents(householdId, userId) {
     [householdId]
   );
 
+  const suggestions = useMemo(
+    () =>
+      mergeSuggestionPool(
+        events.map((item) => item.title),
+        historyTitles
+      ),
+    [events, historyTitles]
+  );
+
   return {
     events,
+    suggestions,
     loading,
     hasLoaded,
     error,

@@ -7,6 +7,7 @@ export function ReminderBoard({
   activeReminders,
   completedReminders,
   archivedCount = 0,
+  suggestions = [],
   membersById,
   currentUser,
   loading,
@@ -51,7 +52,11 @@ export function ReminderBoard({
 
       {/* Quick-add bar */}
       <div className="mt-4 sm:mt-5">
-        <QuickAddReminder onAdd={onAddReminder} inputRef={quickAddInputRef} />
+        <QuickAddReminder
+          onAdd={onAddReminder}
+          inputRef={quickAddInputRef}
+          suggestions={suggestions}
+        />
       </div>
 
       {/* Pinned & Active Reminders */}
