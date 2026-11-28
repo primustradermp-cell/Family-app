@@ -25,6 +25,7 @@ export function Home({
   membership,
   membersById,
   onUpdateDisplayName,
+  onUpdatePassword,
   activePage,
   isVisible = true,
   onNavigate,
@@ -260,6 +261,17 @@ export function Home({
     return result;
   };
 
+  const handleUpdatePassword = async (newPassword) => {
+    if (!onUpdatePassword) return { error: null };
+    const result = await onUpdatePassword(newPassword);
+    if (result?.error) {
+      showToast(result.error.message || 'Could not save password.', 'error');
+      return result;
+    }
+    showToast('Password saved');
+    return result;
+  };
+
   const handleUploadPhotos = async (files, caption) => {
     const result = await uploadPhotos(files, caption);
     if (result?.uploadedCount > 0) {
@@ -300,6 +312,7 @@ export function Home({
             membership={membership}
             householdName={household?.name}
             onUpdateDisplayName={handleUpdateDisplayName}
+            onUpdatePassword={handleUpdatePassword}
             onSignOut={onSignOut}
           />
 

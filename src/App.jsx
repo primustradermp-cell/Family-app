@@ -34,8 +34,16 @@ function readRouteFromLocation() {
 export default function App() {
   const [activePage, setActivePage] = useState(readRouteFromLocation);
   const { isDark, toggleTheme } = useTheme();
-  const { user, loading: authLoading, signingIn, authError, signInWithGoogle, signOut } =
-    useAuth();
+  const {
+    user,
+    loading: authLoading,
+    signingIn,
+    authError,
+    signInWithPassword,
+    updatePassword,
+    signInWithGoogle,
+    signOut,
+  } = useAuth();
   const {
     household,
     membership,
@@ -84,7 +92,8 @@ export default function App() {
   if (!user) {
     return (
       <Login
-        onSignIn={signInWithGoogle}
+        onSignInWithPassword={signInWithPassword}
+        onSignInWithGoogle={signInWithGoogle}
         signingIn={signingIn}
         authError={authError}
         isDark={isDark}
@@ -167,6 +176,7 @@ export default function App() {
           membership={membership}
           membersById={membersById}
           onUpdateDisplayName={updateDisplayName}
+          onUpdatePassword={updatePassword}
           activePage={activePage}
           isVisible={activePage === 'home'}
           onNavigate={handleNavigate}

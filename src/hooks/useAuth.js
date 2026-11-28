@@ -70,6 +70,50 @@ export function useAuth() {
     };
   }, []);
 
+  const signInWithPassword = useCallback(async (email, password) => {
+    if (!supabase) return { error: new Error('Supabase is not configured.') };
+    const cleanEmail = (email || '').trim();
+    if (!cleanEmail || !password) {
+      const err = new Error('Please enter both your email and password.');
+      setAuthError(err.message);
+      return { error: err };
+    }
+
+    setAuthError(null);
+    setSigningIn(true);
+
+    const { error } = await supabase.auth.signInWithPassword({
+      email: cleanEmail,
+      password,
+    });
+
+    if (error) {
+      const friendly =
+        error.message === 'Invalid login credentials'
+          ? 'Incorrect email or password. Please try again.'
+          : error.message || 'Could not sign in. Please try again.';
+      setAuthError(friendly);
+      setSigningIn(false);
+      return { error: new Error(friendly) };
+    }
+
+    setSigningIn(false);
+    return { error: null };
+  }, []);
+
+  const updatePassword = useCallback(async (newPassword) => {
+    if (!supabase) return { error: new Error('Supabase is not configured.') };
+    if (!newPassword || newPassword.length < 6) {
+      return { error: new Error('Password must be at least 6 characters.') };
+    }
+
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    if (error) {
+      return { error };
+    }
+    return { error: null };
+  }, []);
+
   const signInWithGoogle = useCallback(async () => {
     if (!supabase) return;
     setAuthError(null);
@@ -107,6 +151,8 @@ export function useAuth() {
     signingIn,
     authError,
     clearAuthError: () => setAuthError(null),
+    signInWithPassword,
+    updatePassword,
     signInWithGoogle,
     signOut,
   };

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Home, Images, LogOut, Pencil, User } from 'lucide-react';
+import { Check, Home, Images, KeyRound, LogOut, Pencil, User } from 'lucide-react';
 import { formatFriendlyDate, getGreeting } from '../lib/dates';
 import { getDefaultNameFromUser } from '../lib/members';
 import { ThemeToggle } from './ThemeToggle';
@@ -45,6 +45,7 @@ export function Header({
   membership,
   householdName = 'Our Family',
   onUpdateDisplayName,
+  onUpdatePassword,
   onSignOut,
 }) {
   const [now, setNow] = useState(() => new Date());
@@ -52,6 +53,10 @@ export function Header({
   const [editingName, setEditingName] = useState(false);
   const [draftName, setDraftName] = useState('');
   const [savingName, setSavingName] = useState(false);
+  const [editingPassword, setEditingPassword] = useState(false);
+  const [draftPassword, setDraftPassword] = useState('');
+  const [passwordError, setPasswordError] = useState('');
+  const [savingPassword, setSavingPassword] = useState(false);
   const menuRef = useRef(null);
 
   useEffect(() => {
@@ -62,6 +67,9 @@ export function Header({
   useEffect(() => {
     if (!menuOpen) {
       setEditingName(false);
+      setEditingPassword(false);
+      setDraftPassword('');
+      setPasswordError('');
       return;
     }
     const handleClickOutside = (e) => {
@@ -103,6 +111,26 @@ export function Header({
     if (!res?.error) {
       setEditingName(false);
     }
+  };
+
+  const handleSavePassword = async (e) => {
+    e.preventDefault();
+    if (savingPassword || !onUpdatePassword) return;
+    if (draftPassword.length < 6) {
+      setPasswordError('Use at least 6 characters.');
+      return;
+    }
+    setPasswordError('');
+    setSavingPassword(true);
+    const res = await onUpdatePassword(draftPassword);
+    setSavingPassword(false);
+    if (res?.error) {
+      setPasswordError(res.error.message || 'Could not save password.');
+      return;
+    }
+    setDraftPassword('');
+    setEditingPassword(false);
+    setMenuOpen(false);
   };
 
   const profileMenuContent = (
@@ -170,6 +198,63 @@ export function Header({
           </div>
         )}
       </div>
+
+      {onUpdatePassword && (
+        <div className="mt-1.5 border-b border-cream-300/70 pb-1.5 dark:border-charcoal-750/80">
+          {editingPassword ? (
+            <form onSubmit={handleSavePassword} className="space-y-2 px-1 py-1">
+              <label
+                htmlFor="set-password-input"
+                className="block text-[11px] font-medium uppercase tracking-wider text-charcoal-400 dark:text-charcoal-200/80"
+              >
+                New login password
+              </label>
+              <div className="flex items-center gap-1.5">
+                <input
+                  id="set-password-input"
+                  type="password"
+                  autoComplete="new-password"
+                  autoFocus
+                  minLength={6}
+                  value={draftPassword}
+                  onChange={(e) => {
+                    setDraftPassword(e.target.value);
+                    if (passwordError) setPasswordError('');
+                  }}
+                  placeholder="Min 6 characters"
+                  className="focus-ring min-h-[40px] min-w-0 flex-1 rounded-xl border border-cream-300 bg-cream-200/55 px-3 py-1.5 text-[16px] text-charcoal-700 dark:border-charcoal-750 dark:bg-charcoal-850 dark:text-charcoal-50 sm:text-sm"
+                />
+                <button
+                  type="submit"
+                  disabled={draftPassword.length < 6 || savingPassword}
+                  aria-label="Save password"
+                  className="focus-ring inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sage-400 text-white transition-colors hover:bg-sage-500 disabled:opacity-50 dark:bg-sage-350 dark:text-charcoal-900"
+                >
+                  <Check className="h-4 w-4" strokeWidth={2.5} />
+                </button>
+              </div>
+              {passwordError && (
+                <p className="text-[11.5px] font-medium text-terracotta-600 dark:text-terracotta-200">
+                  {passwordError}
+                </p>
+              )}
+            </form>
+          ) : (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setEditingName(false);
+                setEditingPassword(true);
+              }}
+              className="focus-ring flex min-h-[42px] w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-medium text-charcoal-600 transition-colors hover:bg-cream-200/75 hover:text-charcoal-700 dark:text-charcoal-200 dark:hover:bg-charcoal-750/75 dark:hover:text-charcoal-50"
+            >
+              <KeyRound className="h-4 w-4 text-sage-500 dark:text-sage-350" />
+              <span>Set / change password</span>
+            </button>
+          )}
+        </div>
+      )}
 
       <button
         type="button"
