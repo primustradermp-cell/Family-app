@@ -1,0 +1,281 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { AlertCircle, RefreshCw } from 'lucide-react';
+import { AddEventModal } from '../components/AddEventModal';
+import { Calendar } from '../components/Calendar';
+import { EventDetailModal } from '../components/EventDetailModal';
+import { Header } from '../components/Header';
+import { ReminderBoard } from '../components/ReminderBoard';
+import { ToastContainer } from '../components/Toast';
+import { useEvents } from '../hooks/useEvents';
+import { useOnlineStatus } from '../hooks/useOnlineStatus';
+import { useReminders } from '../hooks/useReminders';
+import { useToast } from '../hooks/useToast';
+import { getTodayKey } from '../lib/dates';
+
+export function Home({ user, household, isDark, onToggleTheme, onSignOut }) {
+  const [selectedDateKey, setSelectedDateKey] = useState(() => getTodayKey());
+  const [isEventModalOpen, setIsEventModalOpen] = useState(false);
+  const [eventModalDate, setEventModalDate] = useState(() => getTodayKey());
+  const [editingEvent, setEditingEvent] = useState(null);
+  const [activeEvent, setActiveEvent] = useState(null);
+
+  const isOnline = useOnlineStatus();
+  const { toasts, showToast, dismissToast } = useToast();
+
+  const {
+    events,
+    loading: eventsLoading,
+    hasLoaded: eventsLoaded,
+    error: eventsError,
+    realtimeStatus: eventsRtStatus,
+    refetch: refetchEvents,
+    addEvent,
+    updateEvent,
+    deleteEvent,
+  } = useEvents(household.id, user.id);
+
+  const {
+    activeReminders,
+    completedReminders,
+    loading: remindersLoading,
+    hasLoaded: remindersLoaded,
+    error: remindersError,
+    realtimeStatus: remindersRtStatus,
+    refetch: refetchReminders,
+    addReminder,
+    toggleComplete,
+    togglePin,
+    updateReminder,
+    deleteReminder,
+  } = useReminders(household.id, user.id);
+
+  // Keep open EventDetailModal updated if the other spouse edits or deletes it live
+  useEffect(() => {
+    if (!activeEvent) return;
+    const latest = events.find((e) => e.id === activeEvent.id);
+    if (!latest) {
+      setActiveEvent(null);
+    } else if (latest.updated_at !== activeEvent.updated_at) {
+      setActiveEvent(latest);
+    }
+  }, [events, activeEvent]);
+
+  // Notify cleanly when internet drops or reconnects
+  const prevOnlineRef = useRef(isOnline);
+  useEffect(() => {
+    if (prevOnlineRef.current !== isOnline) {
+      if (!isOnline) {
+        showToast('Connection lost. Changes will resume when you are back online.', 'error');
+      } else {
+        showToast('Back online and syncing.', 'info');
+      }
+      prevOnlineRef.current = isOnline;
+    }
+  }, [isOnline, showToast]);
+
+  // Only report synced when Supabase has actually loaded both tables AND subscribed to Realtime
+  const syncState = useMemo(() => {
+    if (!isOnline) return 'offline';
+    if (eventsError || remindersError) return 'reconnecting';
+    if (
+      eventsLoaded &&
+      remindersLoaded &&
+      eventsRtStatus === 'subscribed' &&
+      remindersRtStatus === 'subscribed'
+    ) {
+      return 'synced';
+    }
+    if (eventsRtStatus === 'reconnecting' || remindersRtStatus === 'reconnecting') {
+      return 'reconnecting';
+    }
+    return 'connecting';
+  }, [
+    isOnline,
+    eventsError,
+    remindersError,
+    eventsLoaded,
+    remindersLoaded,
+    eventsRtStatus,
+    remindersRtStatus,
+  ]);
+
+  const handleOpenAddEvent = (dateKey) => {
+    setEditingEvent(null);
+    setEventModalDate(dateKey || selectedDateKey);
+    setIsEventModalOpen(true);
+  };
+
+  const handleOpenEditEvent = (event) => {
+    setActiveEvent(null);
+    setEditingEvent(event);
+    setEventModalDate(event.event_date);
+    setIsEventModalOpen(true);
+  };
+
+  const handleSaveEvent = async (values, existingEvent) => {
+    if (existingEvent) {
+      const result = await updateEvent(existingEvent.id, values);
+      if (result.error) {
+        showToast('Could not update event. Please try again.', 'error');
+        return result;
+      }
+      setSelectedDateKey(values.event_date);
+      showToast('Event updated.');
+      return result;
+    }
+
+    const result = await addEvent(values);
+    if (result.error) {
+      showToast('Could not add event. Please try again.', 'error');
+      return result;
+    }
+    setSelectedDateKey(values.event_date);
+    showToast('Event added to the calendar.');
+    return result;
+  };
+
+  const handleDeleteEvent = async (event) => {
+    const result = await deleteEvent(event.id);
+    if (result.error) {
+      showToast('Could not delete event. Please try again.', 'error');
+      return;
+    }
+    setActiveEvent(null);
+    showToast('Event removed.', 'info');
+  };
+
+  const handleAddReminder = async (values) => {
+    const result = await addReminder(values);
+    if (result.error) {
+      showToast(result.error.message || 'Could not add reminder.', 'error');
+      return result;
+    }
+    showToast('Reminder added.');
+    return result;
+  };
+
+  const handleToggleReminderComplete = async (reminder) => {
+    const result = await toggleComplete(reminder);
+    if (result.error) {
+      showToast('Could not update reminder. Please try again.', 'error');
+      return;
+    }
+    showToast(
+      reminder.is_completed ? 'Moved back to reminders.' : 'Reminder completed.',
+      reminder.is_completed ? 'info' : 'success'
+    );
+  };
+
+  const handleToggleReminderPin = async (reminder) => {
+    const result = await togglePin(reminder);
+    if (result.error) {
+      showToast('Could not update pin status.', 'error');
+      return;
+    }
+    showToast(reminder.is_pinned ? 'Reminder unpinned.' : 'Pinned to the top.', 'info');
+  };
+
+  const handleUpdateReminder = async (id, values) => {
+    const result = await updateReminder(id, values);
+    if (result.error) {
+      showToast('Could not save reminder changes.', 'error');
+      return result;
+    }
+    showToast('Reminder updated.');
+    return result;
+  };
+
+  const handleDeleteReminder = async (reminder) => {
+    const result = await deleteReminder(reminder.id);
+    if (result.error) {
+      showToast('Could not delete reminder. Please try again.', 'error');
+      return;
+    }
+    showToast('Reminder removed.', 'info');
+  };
+
+  const dataError = eventsError || remindersError;
+
+  return (
+    <div className="min-h-screen bg-cream-100 pb-14 transition-colors duration-200 dark:bg-charcoal-900">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+        <Header
+          syncState={syncState}
+          isDark={isDark}
+          onToggleTheme={onToggleTheme}
+          user={user}
+          onSignOut={onSignOut}
+        />
+
+        {dataError && (
+          <div
+            role="alert"
+            className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-terracotta-200 bg-terracotta-50 px-4 py-3 text-sm text-terracotta-600 dark:border-terracotta-400/30 dark:bg-terracotta-400/15 dark:text-terracotta-200"
+          >
+            <div className="flex items-center gap-2.5">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span>We had trouble syncing some household items.</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                refetchEvents();
+                refetchReminders();
+              }}
+              className="focus-ring inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-medium text-terracotta-600 shadow-sm transition-colors hover:bg-cream-100 dark:bg-charcoal-800 dark:text-terracotta-200"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              <span>Retry</span>
+            </button>
+          </div>
+        )}
+
+        <main className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12 lg:gap-7">
+          <div className="lg:col-span-7">
+            <Calendar
+              events={events}
+              selectedDateKey={selectedDateKey}
+              onSelectDate={setSelectedDateKey}
+              onAddEvent={handleOpenAddEvent}
+              onSelectEvent={setActiveEvent}
+              loading={eventsLoading && !eventsLoaded}
+            />
+          </div>
+
+          <div className="lg:col-span-5">
+            <ReminderBoard
+              activeReminders={activeReminders}
+              completedReminders={completedReminders}
+              loading={remindersLoading && !remindersLoaded}
+              onAddReminder={handleAddReminder}
+              onToggleComplete={handleToggleReminderComplete}
+              onTogglePin={handleToggleReminderPin}
+              onUpdateReminder={handleUpdateReminder}
+              onDeleteReminder={handleDeleteReminder}
+            />
+          </div>
+        </main>
+      </div>
+
+      <EventDetailModal
+        event={activeEvent}
+        onClose={() => setActiveEvent(null)}
+        onEdit={handleOpenEditEvent}
+        onDelete={handleDeleteEvent}
+      />
+
+      <AddEventModal
+        isOpen={isEventModalOpen}
+        initialDate={eventModalDate}
+        editingEvent={editingEvent}
+        onClose={() => {
+          setIsEventModalOpen(false);
+          setEditingEvent(null);
+        }}
+        onSave={handleSaveEvent}
+      />
+
+      <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+    </div>
+  );
+}
