@@ -70,9 +70,23 @@ Open `http://localhost:5173`.
 
 ---
 
-## 5. Deploying to Render (Static Site)
+## 5. Deploying with GitHub Actions & GitHub Pages
 
-This repository includes [`render.yaml`](./render.yaml) ready for Render Static Site deployment:
+This repository includes [`.github/workflows/deploy.yml`](./.github/workflows/deploy.yml) to build and publish automatically on every push to `main`:
+
+1. In your GitHub repository, open **Settings → Pages** and set **Source** to **GitHub Actions**.
+   *(GitHub Pages on a private repository requires GitHub Pro; on GitHub Free the repository must be public.)*
+2. Open **Settings → Secrets and variables → Actions → New repository secret** and add:
+   - `VITE_SUPABASE_URL`
+   - `VITE_SUPABASE_ANON_KEY`
+3. Push to `main` (or trigger the workflow in the **Actions** tab). Once complete, open the latest run in **Actions** and click the live GitHub Pages URL under the **deploy** job.
+4. Add your live GitHub Pages URL (e.g. `https://primustradermp-cell.github.io/Family-app/`) to **Supabase → Authentication → URL Configuration → Redirect URLs** (and Site URL).
+
+---
+
+## 6. Alternative: Deploying to Render (Static Site)
+
+This repository also includes [`render.yaml`](./render.yaml) if you prefer Render Static Site deployment (free for private repositories):
 
 1. In [Render](https://dashboard.render.com), click **New → Static Site** (or **New → Blueprint**) and connect this private GitHub repository (`family-app`).
 2. Confirm settings:
