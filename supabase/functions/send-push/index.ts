@@ -224,39 +224,45 @@ async function sendWebPush(
   };
 }
 
-function buildSecretHeaders(key: string): Record<string, string> {
-  const trimmed = key.trim();
-  // New sb_secret_ keys authenticate via apikey header alone (not Bearer JWT)
+function pushKeyCandidates(candidates: Record<string, string>[], rawKey: string) {
+  const trimmed = rawKey.trim();
+  if (!trimmed) return;
   if (trimmed.startsWith('sb_secret_')) {
-    return { apikey: trimmed };
+    candidates.push({ apikey: trimmed });
+    candidates.push({ apikey: trimmed, Authorization: `Bearer ${trimmed}` });
+  } else {
+    candidates.push({ apikey: trimmed, Authorization: `Bearer ${trimmed}` });
+    candidates.push({ apikey: trimmed });
   }
-  return {
-    apikey: trimmed,
-    Authorization: `Bearer ${trimmed}`,
-  };
 }
 
 function getServerAdminHeaderCandidates(): Record<string, string>[] {
   const candidates: Record<string, string>[] = [];
 
+  // 1. Optional custom secret (if user added SERVICE_ROLE_KEY manually)
+  const customKey = Deno.env.get('SERVICE_ROLE_KEY') || '';
+  if (customKey) pushKeyCandidates(candidates, customKey);
+
+  // 2. Modern Supabase Default Secret (JSON map of sb_secret_... keys)
   const secretKeysJson = Deno.env.get('SUPABASE_SECRET_KEYS');
   if (secretKeysJson) {
     try {
       const parsed = JSON.parse(secretKeysJson);
-      for (const val of Object.values(parsed)) {
-        if (typeof val === 'string' && val.trim()) {
-          candidates.push(buildSecretHeaders(val));
+      if (typeof parsed === 'string') {
+        pushKeyCandidates(candidates, parsed);
+      } else if (parsed && typeof parsed === 'object') {
+        for (const val of Object.values(parsed)) {
+          if (typeof val === 'string') pushKeyCandidates(candidates, val);
         }
       }
     } catch {
-      // Ignore parse errors
+      pushKeyCandidates(candidates, secretKeysJson);
     }
   }
 
-  const legacyServiceRole = (Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '').trim();
-  if (legacyServiceRole) {
-    candidates.push(buildSecretHeaders(legacyServiceRole));
-  }
+  // 3. Legacy Supabase Default Secret (JWT service_role key)
+  const legacyServiceRole = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
+  if (legacyServiceRole) pushKeyCandidates(candidates, legacyServiceRole);
 
   return candidates;
 }
@@ -375,6 +381,9 @@ Deno.serve(async (req) => {
         return jsonResponse(
           {
             error: `Could not query today's schedule (events: ${eventsRes.status}, reminders: ${remindersRes.status}).`,
+            eventsDetail: eventsRes.ok ? undefined : eventsRes.data,
+            remindersDetail: remindersRes.ok ? undefined : remindersRes.data,
+            candidatesTried: getServerAdminHeaderCandidates().length,
           },
           500
         );
