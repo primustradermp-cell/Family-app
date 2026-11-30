@@ -2,18 +2,23 @@
  * Supabase Edge Function: send-push
  *
  * Zero-dependency Web Push sender (RFC 8291 aes128gcm + RFC 8292 VAPID ES256)
- * using pure fetch + WebCrypto (matching r2-memories/index.ts) — no external
- * packages and works cleanly on both legacy and new Supabase API key formats.
+ * supporting:
+ *   - action: 'get-public-key'  -> returns VAPID_PUBLIC_KEY for subscribing
+ *   - action: 'test'            -> sends test ping to caller's own device(s)
+ *   - action: 'notify'          -> notifies the other spouse when an event/reminder/shopping item is added
+ *   - action: 'daily-digest'    -> triggered at 7:00 AM UK time via GitHub Actions (x-cron-secret) to send
+ *                                  a morning briefing of today's scheduled events & due reminders to everyone
  *
  * Required Supabase Edge Function Secrets:
  *   VAPID_PUBLIC_KEY   - 65-byte uncompressed P-256 public key (base64url)
  *   VAPID_PRIVATE_KEY  - 32-byte raw P-256 private scalar (base64url)
+ *   CRON_SECRET        - shared secret for the 7:00 AM daily-digest GitHub Action
  *   VAPID_SUBJECT      - optional contact URI (defaults to mailto:family@ourfamilyhub.app)
  */
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-cron-secret',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 
@@ -219,30 +224,41 @@ async function sendWebPush(
   };
 }
 
-function getServerAdminHeaders(): Record<string, string> | null {
-  const legacyServiceRole = (Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '').trim();
-  if (legacyServiceRole) {
-    return {
-      apikey: legacyServiceRole,
-      Authorization: `Bearer ${legacyServiceRole}`,
-    };
+function buildSecretHeaders(key: string): Record<string, string> {
+  const trimmed = key.trim();
+  // New sb_secret_ keys authenticate via apikey header alone (not Bearer JWT)
+  if (trimmed.startsWith('sb_secret_')) {
+    return { apikey: trimmed };
   }
+  return {
+    apikey: trimmed,
+    Authorization: `Bearer ${trimmed}`,
+  };
+}
+
+function getServerAdminHeaderCandidates(): Record<string, string>[] {
+  const candidates: Record<string, string>[] = [];
+
   const secretKeysJson = Deno.env.get('SUPABASE_SECRET_KEYS');
   if (secretKeysJson) {
     try {
       const parsed = JSON.parse(secretKeysJson);
-      const firstKey = Object.values(parsed)[0];
-      if (typeof firstKey === 'string' && firstKey.trim()) {
-        return {
-          apikey: firstKey.trim(),
-          Authorization: `Bearer ${firstKey.trim()}`,
-        };
+      for (const val of Object.values(parsed)) {
+        if (typeof val === 'string' && val.trim()) {
+          candidates.push(buildSecretHeaders(val));
+        }
       }
     } catch {
       // Ignore parse errors
     }
   }
-  return null;
+
+  const legacyServiceRole = (Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '').trim();
+  if (legacyServiceRole) {
+    candidates.push(buildSecretHeaders(legacyServiceRole));
+  }
+
+  return candidates;
 }
 
 async function fetchJson(url: string, headers: Record<string, string>) {
@@ -255,6 +271,45 @@ async function fetchJson(url: string, headers: Record<string, string>) {
     data = text;
   }
   return { ok: res.ok, status: res.status, data };
+}
+
+async function fetchAdminJson(url: string): Promise<{
+  ok: boolean;
+  status: number;
+  data: unknown;
+  headers: Record<string, string> | null;
+}> {
+  const candidates = getServerAdminHeaderCandidates();
+  let lastResult = { ok: false, status: 500, data: null as unknown, headers: null as Record<string, string> | null };
+  for (const headers of candidates) {
+    const res = await fetchJson(url, headers);
+    if (res.ok) {
+      return { ...res, headers };
+    }
+    lastResult = { ...res, headers };
+  }
+  return lastResult;
+}
+
+function getTodayUkDateKey(): string {
+  // 'en-CA' produces exact YYYY-MM-DD in Europe/London (handles GMT & BST automatically)
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/London',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+}
+
+function formatShortTime(timeStr: string | null | undefined): string {
+  if (!timeStr) return '';
+  const [hRaw, mRaw] = timeStr.split(':');
+  const h = Number(hRaw);
+  const m = Number(mRaw);
+  if (Number.isNaN(h) || Number.isNaN(m)) return '';
+  const period = h >= 12 ? 'PM' : 'AM';
+  const hour12 = h % 12 || 12;
+  return `${hour12}:${String(m).padStart(2, '0')} ${period}`;
 }
 
 Deno.serve(async (req) => {
@@ -280,6 +335,173 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: 'SUPABASE_URL is not configured.' }, 500);
     }
 
+    const body = await req.json().catch(() => ({}));
+    const action = body?.action;
+
+    // =========================================================================
+    // 7:00 AM DAILY DIGEST (called by scheduled GitHub Action with CRON_SECRET)
+    // =========================================================================
+    if (action === 'daily-digest') {
+      const expectedCronSecret = (Deno.env.get('CRON_SECRET') || '').trim();
+      const providedCronSecret = (req.headers.get('x-cron-secret') || '').trim();
+
+      if (!expectedCronSecret || !providedCronSecret || providedCronSecret !== expectedCronSecret) {
+        return jsonResponse({ error: 'Unauthorized cron trigger.' }, 401);
+      }
+
+      if (!vapidPublicKey || !vapidPrivateKey) {
+        return jsonResponse({ error: 'VAPID secrets not configured.' }, 500);
+      }
+
+      const todayKey =
+        typeof body?.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.date)
+          ? body.date
+          : getTodayUkDateKey();
+
+      const [eventsRes, remindersRes] = await Promise.all([
+        fetchAdminJson(
+          `${supabaseUrl}/rest/v1/events?event_date=eq.${encodeURIComponent(
+            todayKey
+          )}&select=household_id,title,event_time&order=event_time.asc.nullsfirst`
+        ),
+        fetchAdminJson(
+          `${supabaseUrl}/rest/v1/reminders?due_date=eq.${encodeURIComponent(
+            todayKey
+          )}&is_completed=eq.false&select=household_id,title,is_pinned&order=is_pinned.desc`
+        ),
+      ]);
+
+      if (!eventsRes.ok || !remindersRes.ok) {
+        return jsonResponse(
+          {
+            error: `Could not query today's schedule (events: ${eventsRes.status}, reminders: ${remindersRes.status}).`,
+          },
+          500
+        );
+      }
+
+      const todayEvents = Array.isArray(eventsRes.data)
+        ? (eventsRes.data as Array<{ household_id: string; title: string; event_time?: string | null }>)
+        : [];
+      const todayReminders = Array.isArray(remindersRes.data)
+        ? (remindersRes.data as Array<{ household_id: string; title: string; is_pinned?: boolean }>)
+        : [];
+
+      const byHousehold = new Map<
+        string,
+        { events: typeof todayEvents; reminders: typeof todayReminders }
+      >();
+
+      for (const evt of todayEvents) {
+        if (!byHousehold.has(evt.household_id)) {
+          byHousehold.set(evt.household_id, { events: [], reminders: [] });
+        }
+        byHousehold.get(evt.household_id)!.events.push(evt);
+      }
+      for (const rem of todayReminders) {
+        if (!byHousehold.has(rem.household_id)) {
+          byHousehold.set(rem.household_id, { events: [], reminders: [] });
+        }
+        byHousehold.get(rem.household_id)!.reminders.push(rem);
+      }
+
+      if (byHousehold.size === 0) {
+        return jsonResponse({ date: todayKey, householdsNotified: 0, sent: 0 });
+      }
+
+      let totalSent = 0;
+      let householdsNotified = 0;
+
+      for (const [householdId, items] of byHousehold.entries()) {
+        const subsRes = await fetchAdminJson(
+          `${supabaseUrl}/rest/v1/push_subscriptions?household_id=eq.${encodeURIComponent(
+            householdId
+          )}&select=id,endpoint,p256dh,auth`
+        );
+
+        const subs =
+          subsRes.ok && Array.isArray(subsRes.data)
+            ? (subsRes.data as Array<{ id: string; endpoint: string; p256dh: string; auth: string }>)
+            : [];
+
+        if (subs.length === 0) continue;
+
+        const totalItems = items.events.length + items.reminders.length;
+        let notifTitle = `Today's Family Plan (${totalItems})`;
+        const parts: string[] = [];
+
+        if (items.events.length === 1 && items.reminders.length === 0) {
+          notifTitle = "Today's Event";
+          const t = formatShortTime(items.events[0].event_time);
+          parts.push(t ? `${items.events[0].title} at ${t}` : items.events[0].title);
+        } else if (items.reminders.length === 1 && items.events.length === 0) {
+          notifTitle = 'Reminder Due Today';
+          parts.push(items.reminders[0].title);
+        } else {
+          if (items.events.length > 0) {
+            const evtList = items.events
+              .slice(0, 3)
+              .map((e) => {
+                const t = formatShortTime(e.event_time);
+                return t ? `${e.title} (${t})` : e.title;
+              })
+              .join(', ');
+            const extra = items.events.length > 3 ? ` +${items.events.length - 3} more` : '';
+            parts.push(`Events: ${evtList}${extra}`);
+          }
+          if (items.reminders.length > 0) {
+            const remList = items.reminders
+              .slice(0, 3)
+              .map((r) => r.title)
+              .join(', ');
+            const extra = items.reminders.length > 3 ? ` +${items.reminders.length - 3} more` : '';
+            parts.push(`Reminders: ${remList}${extra}`);
+          }
+        }
+
+        const notifBody = parts.join(' • ');
+        const expiredIds: string[] = [];
+
+        await Promise.all(
+          subs.map(async (sub) => {
+            const res = await sendWebPush(
+              sub,
+              {
+                title: notifTitle,
+                body: notifBody,
+                tag: `family-hub-daily-${todayKey}`,
+                url: './',
+              },
+              vapidPublicKey,
+              vapidPrivateKey,
+              vapidSubject
+            );
+            if (res.ok) {
+              totalSent++;
+            } else if (res.expired) {
+              expiredIds.push(sub.id);
+            }
+          })
+        );
+
+        if (expiredIds.length > 0 && subsRes.headers) {
+          for (const expiredId of expiredIds) {
+            await fetch(
+              `${supabaseUrl}/rest/v1/push_subscriptions?id=eq.${encodeURIComponent(expiredId)}`,
+              { method: 'DELETE', headers: subsRes.headers }
+            ).catch(() => {});
+          }
+        }
+
+        householdsNotified++;
+      }
+
+      return jsonResponse({ date: todayKey, householdsNotified, sent: totalSent });
+    }
+
+    // =========================================================================
+    // AUTHENTICATED USER ACTIONS (get-public-key, test, notify)
+    // =========================================================================
     const authHeader = req.headers.get('Authorization');
     if (!authHeader) {
       return jsonResponse({ error: 'Missing Authorization header.' }, 401);
@@ -290,17 +512,16 @@ Deno.serve(async (req) => {
       apikey: supabaseApiKey,
     };
 
-    // 1. Verify caller's Supabase session using pure fetch (identical to r2-memories)
     const userRes = await fetchJson(`${supabaseUrl}/auth/v1/user`, userHeaders);
-    const user = userRes.ok && typeof userRes.data === 'object' ? (userRes.data as Record<string, unknown>) : null;
+    const user =
+      userRes.ok && typeof userRes.data === 'object'
+        ? (userRes.data as Record<string, unknown>)
+        : null;
     const userId = typeof user?.id === 'string' ? user.id : null;
 
     if (!userId) {
       return jsonResponse({ error: 'Unauthorized session. Please sign in again.' }, 401);
     }
-
-    const body = await req.json().catch(() => ({}));
-    const action = body?.action;
 
     if (action === 'get-public-key') {
       if (!vapidPublicKey || !vapidPrivateKey) {
@@ -313,7 +534,6 @@ Deno.serve(async (req) => {
       return jsonResponse({ sent: 0, error: 'Push VAPID secrets are not configured yet.' }, 200);
     }
 
-    // 2. Verify household membership using the caller's own JWT (respects RLS)
     const memberRes = await fetchJson(
       `${supabaseUrl}/rest/v1/household_members?user_id=eq.${encodeURIComponent(
         userId
@@ -341,7 +561,6 @@ Deno.serve(async (req) => {
       'Family';
 
     if (action === 'test') {
-      // Uses the caller's own JWT — guaranteed to pass RLS for own subscriptions!
       const subsRes = await fetchJson(
         `${supabaseUrl}/rest/v1/push_subscriptions?household_id=eq.${encodeURIComponent(
           householdId
@@ -413,7 +632,7 @@ Deno.serve(async (req) => {
     }
 
     if (action === 'notify') {
-      const kind = body?.kind; // 'event' | 'reminder' | 'shopping'
+      const kind = body?.kind;
       const itemTitle = String(body?.title || '').trim().slice(0, 140);
       const detail = String(body?.detail || '').trim().slice(0, 140);
 
@@ -439,17 +658,13 @@ Deno.serve(async (req) => {
         householdId
       )}&user_id=neq.${encodeURIComponent(userId)}&select=id,endpoint,p256dh,auth`;
 
-      // Try caller JWT first (works when household SELECT policy is active), then server secret fallback
       let queryHeaders = userHeaders;
       let subsRes = await fetchJson(targetUrl, userHeaders);
       if (!subsRes.ok || !Array.isArray(subsRes.data) || subsRes.data.length === 0) {
-        const adminHeaders = getServerAdminHeaders();
-        if (adminHeaders) {
-          const adminRes = await fetchJson(targetUrl, adminHeaders);
-          if (adminRes.ok && Array.isArray(adminRes.data)) {
-            subsRes = adminRes;
-            queryHeaders = adminHeaders;
-          }
+        const adminRes = await fetchAdminJson(targetUrl);
+        if (adminRes.ok && Array.isArray(adminRes.data) && adminRes.headers) {
+          subsRes = adminRes;
+          queryHeaders = adminRes.headers;
         }
       }
 

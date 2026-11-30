@@ -1,0 +1,50 @@
+name: Daily 7am Family Digest
+
+on:
+  schedule:
+    # Triggers at 06:00 UTC (7am BST) and 07:00 UTC (7am GMT); the step checks
+    # Europe/London local hour so it sends exactly once at 7:00 AM UK time all year.
+    - cron: '0 6 * * *'
+    - cron: '0 7 * * *'
+  workflow_dispatch:
+
+jobs:
+  send-digest:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send 7am UK daily schedule notification
+        env:
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT_NAME" = "schedule" ]; then
+            UK_HOUR=$(TZ="Europe/London" date +%H)
+            echo "Current Europe/London hour: ${UK_HOUR}"
+            if [ "$UK_HOUR" != "07" ]; then
+              echo "Skipping non-7am UK slot (DST guard)."
+              exit 0
+            fi
+          fi
+
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ] || [ -z "$CRON_SECRET" ]; then
+            echo "Missing VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, or CRON_SECRET."
+            exit 1
+          fi
+
+          RESPONSE=$(curl -sS -w "\n%{http_code}" -X POST \
+            "${SUPABASE_URL}/functions/v1/send-push" \
+            -H "Content-Type: application/json" \
+            -H "apikey: ${SUPABASE_ANON_KEY}" \
+            -H "x-cron-secret: ${CRON_SECRET}" \
+            -d '{"action":"daily-digest"}')
+
+          HTTP_CODE=$(echo "$RESPONSE" | tail -n1)
+          BODY=$(echo "$RESPONSE" | sed '$d')
+
+          echo "HTTP ${HTTP_CODE}: ${BODY}"
+
+          if [ "$HTTP_CODE" -lt 200 ] || [ "$HTTP_CODE" -ge 300 ]; then
+            exit 1
+          fi
