@@ -2,10 +2,11 @@ name: Daily 7am Family Digest
 
 on:
   schedule:
-    # Triggers at 06:00 UTC (7am BST) and 07:00 UTC (7am GMT); the step checks
-    # Europe/London local hour so it sends exactly once at 7:00 AM UK time all year.
-    - cron: '0 6 * * *'
-    - cron: '0 7 * * *'
+    # Off-peak minute (:52) avoids GitHub's :00 queue jam so notifications arrive
+    # right around 7:00 AM UK time. We match against Europe/London UTC offset
+    # (+0000 GMT vs +0100 BST) instead of clock hour so GitHub cron delays NEVER skip a day.
+    - cron: '52 5 * * *' # 6:52 AM BST (+0100, summer)
+    - cron: '52 6 * * *' # 6:52 AM GMT (+0000, winter)
   workflow_dispatch:
 
 jobs:
@@ -18,12 +19,19 @@ jobs:
           SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
           EVENT_NAME: ${{ github.event_name }}
+          SCHEDULE: ${{ github.event.schedule }}
         run: |
           if [ "$EVENT_NAME" = "schedule" ]; then
-            UK_HOUR=$(TZ="Europe/London" date +%H)
-            echo "Current Europe/London hour: ${UK_HOUR}"
-            if [ "$UK_HOUR" != "07" ]; then
-              echo "Skipping non-7am UK slot (DST guard)."
+            UK_OFFSET=$(TZ="Europe/London" date +%z)
+            echo "Schedule: '${SCHEDULE}' | Europe/London offset: ${UK_OFFSET} | Local time: $(TZ='Europe/London' date)"
+
+            if [ "$UK_OFFSET" = "+0000" ] && [ "$SCHEDULE" != "52 6 * * *" ]; then
+              echo "Skipping summer BST slot during winter GMT."
+              exit 0
+            fi
+
+            if [ "$UK_OFFSET" = "+0100" ] && [ "$SCHEDULE" != "52 5 * * *" ]; then
+              echo "Skipping winter GMT slot during summer BST."
               exit 0
             fi
           fi
